@@ -1,13 +1,10 @@
-from django.db import models
-
-# Create your models here.
-
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
+from django.utils import timezone
+from datetime import timedelta
 
-# 1. USUARIOS Y AUTENTICACIÓN
 class Usuario(AbstractUser):
     email = models.EmailField(unique=True, blank=True, null=True)
     telefono = models.CharField(max_length=20, unique=True, blank=True, null=True)
@@ -25,7 +22,6 @@ class Usuario(AbstractUser):
     def __str__(self):
         return self.username
 
-# 2. CATÁLOGO: PRODUCTOS Y ESPECIFICACIONES
 class Producto(models.Model):
     nombre = models.CharField(max_length=255, unique=True)
     descripcion = models.TextField()
@@ -71,7 +67,9 @@ class EstadoStock(models.Model):
     def __str__(self):
         return f"[{self.estado}] {self.articulo} a {self.precio}€"
 
-# 3. REGISTRO DE COMPRAS (FACTURAS/PEDIDOS)
+def caducidad_default():
+    return timezone.now() + timedelta(hours=24)
+
 class Pedido(models.Model):
     ESTADOS_PEDIDO = [
         ('PENDIENTE', 'Pendiente de confirmación'),
@@ -81,14 +79,25 @@ class Pedido(models.Model):
     
     usuario = models.ForeignKey(Usuario, related_name='pedidos', on_delete=models.CASCADE)
     fecha = models.DateTimeField(auto_now_add=True)
+    fecha_caducidad = models.DateTimeField(default=caducidad_default)
     estado = models.CharField(max_length=20, choices=ESTADOS_PEDIDO, default='PENDIENTE')
     notas = models.TextField(blank=True, null=True)
 
     def calcular_total(self):
         return sum(item.subtotal() for item in self.items.all())
 
+    def save(self, *args, **kwargs):
+        if self.pk:
+            pedido_anterior = Pedido.objects.get(pk=self.pk)
+            if pedido_anterior.estado != 'CANCELADO' and self.estado == 'CANCELADO':
+                for item in self.items.all():
+                    if item.opcion_comprada:
+                        item.opcion_comprada.stock += item.cantidad
+                        item.opcion_comprada.save()
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"Pedido #{self.id} - {self.usuario.username} ({self.estado})"
+        return f"Pedido #{self.id} {self.usuario.username} ({self.estado})"
 
 class Item(models.Model):
     pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
@@ -98,6 +107,15 @@ class Item(models.Model):
 
     def subtotal(self):
         return self.cantidad * self.precio
+
+    def save(self, *args, **kwargs):
+        es_nuevo = self.pk is None
+        super().save(*args, **kwargs)
+        
+        if es_nuevo and self.opcion_comprada:
+            if self.opcion_comprada.stock >= self.cantidad:
+                self.opcion_comprada.stock -= self.cantidad
+                self.opcion_comprada.save()
 
     def __str__(self):
         if self.opcion_comprada:
