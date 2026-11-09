@@ -22,9 +22,32 @@ class Usuario(AbstractUser):
     def __str__(self):
         return self.username
 
+class Categoria(models.Model):
+    nombre = models.CharField(max_length=100, unique=True)
+    
+    class Meta:
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+class Subcategoria(models.Model):
+    categoria = models.ForeignKey(Categoria, related_name='subcategorias', on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=100)
+    
+    class Meta:
+        unique_together = ('categoria', 'nombre')
+        ordering = ['categoria__nombre', 'nombre']
+
+    def __str__(self):
+        return f"{self.categoria.nombre} > {self.nombre}"
+
 class Producto(models.Model):
     nombre = models.CharField(max_length=255, unique=True)
     descripcion = models.TextField()
+    categoria = models.ForeignKey(Categoria, related_name='productos', on_delete=models.SET_NULL, null=True)
+    subcategoria = models.ForeignKey(Subcategoria, related_name='productos', on_delete=models.SET_NULL, null=True, blank=True)
+    
     cantidadMinima = models.PositiveIntegerField(default=1)
     pdfExplicativo = models.FileField(upload_to='productos/pdfs/', blank=True, null=True)
     
@@ -68,7 +91,7 @@ class EstadoStock(models.Model):
         return f"[{self.estado}] {self.articulo} a {self.precio}€"
 
 def caducidad_default():
-    return timezone.now() + timedelta(hours=24)
+    return timezone.now() + timedelta(hours=72)
 
 class Pedido(models.Model):
     ESTADOS_PEDIDO = [

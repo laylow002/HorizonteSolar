@@ -3,6 +3,8 @@ from django.contrib.auth.admin import UserAdmin
 from .models import *
 
 admin.site.register(Usuario, UserAdmin)
+admin.site.register(Categoria)
+admin.site.register(Subcategoria)
 
 class ArticuloEspecificoInline(admin.TabularInline):
     model = ArticuloEspecifico

@@ -1,0 +1,49 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Mi Perfil - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4 p-md-5">
+                    <div class="text-center mb-4">
+                        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                            <i class="fas fa-user fa-3x"></i>
+                        </div>
+                        <h2 class="fw-bold">{{ usuario.username }}</h2>
+                        <p class="text-muted">Miembro desde {{ usuario.date_joined|date:"M Y" }}</p>
+                    </div>
+
+                    <ul class="list-group list-group-flush mb-4">
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted"><i class="fas fa-envelope me-2"></i>Correo</span>
+                            <span class="fw-bold">{% if usuario.email %}{{ usuario.email }}{% else %}No configurado{% endif %}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted"><i class="fas fa-phone me-2"></i>Teléfono</span>
+                            <span class="fw-bold">{% if usuario.telefono %}{{ usuario.telefono }}{% else %}No configurado{% endif %}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted"><i class="fas fa-id-card me-2"></i>Nombre</span>
+                            <span class="fw-bold">
+                                {% if usuario.first_name or usuario.last_name %}
+                                    {{ usuario.first_name }} {{ usuario.last_name }}
+                                {% else %}
+                                    No configurado
+                                {% endif %}
+                            </span>
+                        </li>
+                    </ul>
+
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'usuario_editar' usuario.pk %}" class="btn btn-outline-primary">Editar Perfil</a>
+                        <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary">Ver mis pedidos</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

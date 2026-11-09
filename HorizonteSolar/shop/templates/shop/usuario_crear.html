@@ -1,0 +1,54 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Registro - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4 p-md-5">
+                    <h2 class="text-center mb-4 fw-bold">Nueva Cuenta</h2>
+                    
+                    <form method="POST" novalidate>
+                        {% csrf_token %}
+                        
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger mb-4">
+                            {% for error in form.non_field_errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label text-muted small text-uppercase">{{ field.label }}</label>
+                            {{ field }}
+                            
+                            {% if field.help_text %}
+                            <div class="form-text small text-secondary mt-1">{{ field.help_text }}</div>
+                            {% endif %}
+                            
+                            {% if field.errors %}
+                            <div class="text-danger small mt-1 fw-bold">
+                                {% for error in field.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+
+                        <button type="submit" class="btn btn-success w-100 mt-4 fw-bold">Crear Cuenta</button>
+                    </form>
+                    
+                    <div class="text-center mt-4">
+                        <a href="{% url 'login' %}" class="text-decoration-none small">Ya tengo cuenta, iniciar sesión</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
