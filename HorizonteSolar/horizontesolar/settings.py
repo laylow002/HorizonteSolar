@@ -8,7 +8,16 @@ SECRET_KEY = 'django-insecure-$*z23wr)((ocg_@uq=g*_nc^k*mhwfcd6t(vg#c$9#pd$7b16w
 
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    'horizontesolar.pythonanywhere.com',
+    'HorizonteSolar.pythonanywhere.com',
+    '127.0.0.1',
+    'localhost',
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'https://horizontesolar.pythonanywhere.com',
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -81,6 +90,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MAILERS = {
     'default': {
