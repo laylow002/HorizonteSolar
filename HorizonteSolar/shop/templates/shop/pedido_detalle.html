@@ -1,0 +1,106 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Detalle del Pedido #{{ pedido.id }} - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold m-0">Pedido #{{ pedido.id }}</h2>
+        <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-2"></i>Volver</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white border-bottom pt-3 pb-2">
+                    <h5 class="mb-0">Artículos Comprados</h5>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        {% for item in pedido.items.all %}
+                        <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                            <div>
+                                {% if item.opcion_comprada %}
+                                    <h6 class="mb-1 fw-bold">{{ item.opcion_comprada.articulo.producto.nombre }}</h6>
+                                    <small class="text-muted d-block">{{ item.opcion_comprada.articulo.especificacion }}</small>
+                                    <span class="badge {% if item.opcion_comprada.estado == 'ALMACEN' %}bg-success{% elif item.opcion_comprada.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mt-1">
+                                        {{ item.opcion_comprada.get_estado_display }}
+                                    </span>
+                                {% else %}
+                                    <h6 class="mb-1 text-danger">Producto eliminado del catálogo</h6>
+                                {% endif %}
+                                <div class="mt-2 text-muted small">Cantidad: {{ item.cantidad }} x ${{ item.precio }}</div>
+                            </div>
+                            <span class="fw-bold fs-5">${{ item.subtotal }}</span>
+                        </li>
+                        {% empty %}
+                        <li class="list-group-item p-3 text-muted text-center py-4">No hay artículos registrados.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                <div class="card-footer bg-light text-end py-3">
+                    <h5 class="mb-0 text-muted d-inline me-3">Total:</h5>
+                    <h4 class="mb-0 d-inline fw-bold text-primary">${{ pedido.calcular_total }}</h4>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">Información del Pedido</h5>
+                    {% if user.is_staff %}
+                    <p class="mb-2"><i class="fas fa-user text-muted me-2"></i><strong>Cliente:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.username }}</span></p>
+                    {% if pedido.usuario.telefono %}
+                    <p class="mb-2"><i class="fas fa-phone text-muted me-2"></i><strong>Teléfono:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.telefono }}</span></p>
+                    {% endif %}
+                    {% if pedido.usuario.email %}
+                    <p class="mb-2"><i class="fas fa-envelope text-muted me-2"></i><strong>Correo:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.email }}</span></p>
+                    {% endif %}
+                    {% endif %}
+                    <p class="mb-2"><i class="far fa-calendar-alt text-muted me-2"></i><strong>Fecha:</strong><br><span class="ms-4 text-muted">{{ pedido.fecha|date:"d M Y, H:i" }}</span></p>
+                    {% if pedido.estado == 'PENDIENTE' %}
+                    <p class="mb-2"><i class="far fa-clock text-danger me-2"></i><strong>Caduca:</strong><br><span class="ms-4 text-danger">{{ pedido.fecha_caducidad|date:"d M Y, H:i" }}</span></p>
+                    {% endif %}
+                    <p class="mb-2"><i class="fas fa-info-circle text-muted me-2"></i><strong>Estado actual:</strong><br>
+                        <span class="badge {% if pedido.estado == 'PENDIENTE' %}bg-warning text-dark{% elif pedido.estado == 'CONFIRMADO' %}bg-success{% elif pedido.estado == 'CANCELADO' %}bg-danger{% else %}bg-secondary{% endif %} ms-4 mt-1">
+                            {{ pedido.get_estado_display }}
+                        </span>
+                    </p>
+                    {% if pedido.notas %}
+                    <hr>
+                    <p class="mb-0 small text-muted"><strong>Notas adicionales:</strong><br>{{ pedido.notas }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if user.is_staff and pedido.estado != 'CANCELADO' %}
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">Gestionar Pedido</h6>
+                    <form method="POST" action="{% url 'pedido_editar' pedido.pk %}">
+                        {% csrf_token %}
+                        {% for field in form_estado %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label text-muted small text-uppercase">{{ field.label }}</label>
+                            {{ field }}
+                        </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-primary w-100 btn-sm fw-bold">Actualizar Estado</button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if pedido.estado == 'PENDIENTE' or user.is_staff and pedido.estado != 'CANCELADO' %}
+            <form method="POST" action="{% url 'pedido_cancelar' pedido.pk %}" class="form-confirmar d-grid" data-titulo="¿Cancelar Pedido #{{ pedido.id }}?" data-texto="El stock reservado se liberará y esta acción no se puede deshacer." data-boton="Sí, cancelar pedido">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger shadow-sm">
+                    <i class="fas fa-times-circle me-2"></i>Cancelar Pedido
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

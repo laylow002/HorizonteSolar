@@ -1,0 +1,139 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}{{ producto.nombre }} - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'inicio' %}" class="text-decoration-none">Catálogo</a></li>
+            {% if producto.categoria %}
+                <li class="breadcrumb-item"><a href="{% url 'inicio' %}?categoria={{ producto.categoria.id }}" class="text-decoration-none">{{ producto.categoria.nombre }}</a></li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ producto.nombre }}</li>
+        </ol>
+    </nav>
+
+    {% if user.is_staff %}
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a href="{% url 'producto_editar' producto.pk %}" class="btn btn-outline-primary btn-sm">Editar Producto</a>
+        <a href="{% url 'especificacion_crear' %}?producto={{ producto.pk }}" class="btn btn-outline-success btn-sm">Añadir Especificación</a>
+        <a href="{% url 'stock_crear' %}?producto={{ producto.pk }}" class="btn btn-outline-info btn-sm">Añadir Stock</a>
+        <form method="POST" action="{% url 'producto_eliminar' producto.pk %}" class="form-confirmar d-inline" data-titulo="¿Eliminar producto?" data-texto="Se borrará del catálogo junto con sus variantes y stock." data-boton="Sí, eliminar">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar Producto</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="row g-5">
+        <div class="col-12 col-md-6">
+            {% if producto.imagenes.exists %}
+                <div id="carruselProducto" class="carousel slide shadow-sm rounded" data-bs-ride="carousel">
+                    <div class="carousel-inner rounded">
+                        {% for imagen in producto.imagenes.all %}
+                            <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                                <img src="{{ imagen.imagen.url }}" class="d-block w-100 object-fit-cover" style="height: 400px;" alt="{{ producto.nombre }}">
+                            </div>
+                        {% endfor %}
+                    </div>
+                    {% if producto.imagenes.count > 1 %}
+                        <button class="carousel-control-prev" type="button" data-bs-target="#carruselProducto" data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Anterior</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#carruselProducto" data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Siguiente</span>
+                        </button>
+                    {% endif %}
+                </div>
+            {% else %}
+                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded shadow-sm" style="height: 400px;">
+                    <i class="fas fa-solar-panel fa-5x"></i>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-12 col-md-6">
+            <h1 class="fw-bold mb-2">{{ producto.nombre }}</h1>
+            
+            {% if producto.subcategoria %}
+                <span class="badge bg-info mb-3">{{ producto.subcategoria.nombre }}</span>
+            {% endif %}
+
+            <p class="text-muted mb-4" style="white-space: pre-line;">{{ producto.descripcion }}</p>
+
+            {% if producto.pdfExplicativo %}
+                <a href="{{ producto.pdfExplicativo.url }}" target="_blank" class="btn btn-outline-danger btn-sm mb-4">
+                    <i class="fas fa-file-pdf me-1"></i> Ficha Técnica
+                </a>
+            {% endif %}
+
+            <form method="POST" action="{% url 'carrito_agregar' %}" class="bg-white p-4 rounded shadow-sm border">
+                {% csrf_token %}
+                <h5 class="mb-3">Opciones disponibles</h5>
+                
+                {% if especificaciones %}
+                    <div class="accordion mb-4" id="acordeonEspecificaciones">
+                        {% for esp in especificaciones %}
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading{{ esp.id }}">
+                                    <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ esp.id }}">
+                                        <strong>{{ esp.especificacion }}</strong>
+                                    </button>
+                                </h2>
+                                <div id="collapse{{ esp.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#acordeonEspecificaciones">
+                                    <div class="accordion-body">
+                                        {% for estado in esp.estados.all %}
+                                            <div class="form-check mb-2">
+                                                <input class="form-check-input" type="radio" name="opcion_stock" id="estado{{ estado.id }}" value="{{ estado.id }}" required {% if estado.stock < producto.cantidadMinima %}disabled{% endif %}>
+                                                <label class="form-check-label d-flex justify-content-between align-items-center w-100" for="estado{{ estado.id }}">
+                                                    <span>
+                                                        <span class="badge {% if estado.estado == 'ALMACEN' %}bg-success{% elif estado.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} me-2">
+                                                            {{ estado.get_estado_display }}
+                                                        </span>
+                                                        <span class="fw-bold">${{ estado.precio }}</span>
+                                                    </span>
+                                                    {% if estado.stock >= producto.cantidadMinima %}
+                                                        <span class="small text-muted">Stock: {{ estado.stock }}</span>
+                                                    {% else %}
+                                                        <span class="small text-danger fw-bold">Agotado</span>
+                                                    {% endif %}
+                                                </label>
+                                            </div>
+                                            {% if estado.descripcion_pago %}
+                                                <div class="small text-muted ms-4 mb-3 fst-italic">{{ estado.descripcion_pago }}</div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if hay_stock_disponible %}
+                    <div class="d-flex gap-2">
+                        <div style="width: 100px;">
+                            <input type="number" name="cantidad" class="form-control" value="{{ producto.cantidadMinima }}" min="{{ producto.cantidadMinima }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary flex-grow-1">
+                            <i class="fas fa-cart-plus me-2"></i>Añadir al Carrito
+                        </button>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-danger mb-0">
+                        <i class="fas fa-times-circle me-2"></i>Actualmente todas las opciones están agotadas.
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="alert alert-warning mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Este producto no tiene opciones de stock configuradas actualmente.
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

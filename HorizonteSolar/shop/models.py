@@ -1,9 +1,9 @@
 import uuid
-from django.db import models
+from datetime import timedelta
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
+from django.db import models, transaction
 from django.utils import timezone
-from datetime import timedelta
 
 class Usuario(AbstractUser):
     email = models.EmailField(unique=True, blank=True, null=True)
@@ -24,7 +24,7 @@ class Usuario(AbstractUser):
 
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
-    
+
     class Meta:
         ordering = ['nombre']
 
@@ -34,7 +34,7 @@ class Categoria(models.Model):
 class Subcategoria(models.Model):
     categoria = models.ForeignKey(Categoria, related_name='subcategorias', on_delete=models.CASCADE)
     nombre = models.CharField(max_length=100)
-    
+
     class Meta:
         unique_together = ('categoria', 'nombre')
         ordering = ['categoria__nombre', 'nombre']
@@ -47,10 +47,18 @@ class Producto(models.Model):
     descripcion = models.TextField()
     categoria = models.ForeignKey(Categoria, related_name='productos', on_delete=models.SET_NULL, null=True)
     subcategoria = models.ForeignKey(Subcategoria, related_name='productos', on_delete=models.SET_NULL, null=True, blank=True)
-    
     cantidadMinima = models.PositiveIntegerField(default=1)
     pdfExplicativo = models.FileField(upload_to='productos/pdfs/', blank=True, null=True)
-    
+
+    def clean(self):
+        super().clean()
+        if self.subcategoria and self.categoria and self.subcategoria.categoria_id != self.categoria_id:
+            raise ValidationError({"subcategoria": "La subcategoría no pertenece a la categoría seleccionada."})
+
+    def precio_minimo(self):
+        opcion = EstadoStock.objects.filter(articulo__producto=self, stock__gt=0).order_by('precio').first()
+        return opcion.precio if opcion else None
+
     def __str__(self):
         return self.nombre
 
@@ -67,8 +75,8 @@ class ImagenProducto(models.Model):
 
 class ArticuloEspecifico(models.Model):
     producto = models.ForeignKey(Producto, related_name='especificaciones', on_delete=models.CASCADE)
-    especificacion = models.CharField(max_length=100, help_text="8GB RAM, 256GB SSD, etc.")
-    
+    especificacion = models.CharField(max_length=100, help_text="Ej: 550W Monocristalino, 48V 100Ah, etc.")
+
     class Meta:
         unique_together = ('producto', 'especificacion')
 
@@ -88,7 +96,7 @@ class EstadoStock(models.Model):
     descripcion_pago = models.TextField(blank=True)
 
     def __str__(self):
-        return f"[{self.estado}] {self.articulo} a {self.precio}€"
+        return f"[{self.estado}] {self.articulo} a ${self.precio}"
 
 def caducidad_default():
     return timezone.now() + timedelta(hours=72)
@@ -99,7 +107,7 @@ class Pedido(models.Model):
         ('CONFIRMADO', 'Confirmado'),
         ('CANCELADO', 'Cancelado'),
     ]
-    
+
     usuario = models.ForeignKey(Usuario, related_name='pedidos', on_delete=models.CASCADE)
     fecha = models.DateTimeField(auto_now_add=True)
     fecha_caducidad = models.DateTimeField(default=caducidad_default)
@@ -109,15 +117,30 @@ class Pedido(models.Model):
     def calcular_total(self):
         return sum(item.subtotal() for item in self.items.all())
 
+    @classmethod
+    def cancelar_caducados(cls):
+        with transaction.atomic():
+            caducados = list(
+                cls.objects.select_for_update().filter(
+                    estado='PENDIENTE',
+                    fecha_caducidad__lte=timezone.now(),
+                )
+            )
+            for pedido in caducados:
+                pedido.estado = 'CANCELADO'
+                pedido.save()
+
     def save(self, *args, **kwargs):
-        if self.pk:
-            pedido_anterior = Pedido.objects.get(pk=self.pk)
-            if pedido_anterior.estado != 'CANCELADO' and self.estado == 'CANCELADO':
-                for item in self.items.all():
-                    if item.opcion_comprada:
-                        item.opcion_comprada.stock += item.cantidad
-                        item.opcion_comprada.save()
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if self.pk:
+                pedido_anterior = Pedido.objects.select_for_update().get(pk=self.pk)
+                if pedido_anterior.estado != 'CANCELADO' and self.estado == 'CANCELADO':
+                    for item in self.items.select_related('opcion_comprada').all():
+                        if item.opcion_comprada_id:
+                            opcion = EstadoStock.objects.select_for_update().get(pk=item.opcion_comprada_id)
+                            opcion.stock += item.cantidad
+                            opcion.save()
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Pedido #{self.id} {self.usuario.username} ({self.estado})"
@@ -131,14 +154,24 @@ class Item(models.Model):
     def subtotal(self):
         return self.cantidad * self.precio
 
+    def clean(self):
+        super().clean()
+        if self.pk is None and self.opcion_comprada:
+            if self.opcion_comprada.stock < self.cantidad:
+                raise ValidationError("No hay suficiente stock disponible para esta opción.")
+
     def save(self, *args, **kwargs):
         es_nuevo = self.pk is None
-        super().save(*args, **kwargs)
-        
-        if es_nuevo and self.opcion_comprada:
-            if self.opcion_comprada.stock >= self.cantidad:
-                self.opcion_comprada.stock -= self.cantidad
-                self.opcion_comprada.save()
+        with transaction.atomic():
+            if es_nuevo and self.opcion_comprada_id:
+                opcion = EstadoStock.objects.select_for_update().get(pk=self.opcion_comprada_id)
+                if opcion.stock < self.cantidad:
+                    raise ValidationError("No hay suficiente stock disponible para esta opción.")
+                super().save(*args, **kwargs)
+                opcion.stock -= self.cantidad
+                opcion.save()
+            else:
+                super().save(*args, **kwargs)
 
     def __str__(self):
         if self.opcion_comprada:

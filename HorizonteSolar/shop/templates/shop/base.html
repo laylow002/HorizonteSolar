@@ -25,9 +25,9 @@
                 <div class="collapse navbar-collapse" id="navbarPrincipal">
                     <ul class="navbar-nav ms-auto align-items-center">
                         <li class="nav-item me-3">
-                            <a class="nav-link" href="#">
+                            <a class="nav-link" href="{% url 'carrito_ver' %}">
                                 <i class="fas fa-shopping-cart"></i> Carrito
-                                <span class="badge bg-warning text-dark rounded-pill">0</span>
+                                <span class="badge bg-warning text-dark rounded-pill">{{ carrito_total_items }}</span>
                             </a>
                         </li>
 
@@ -41,6 +41,7 @@
                                     <li><a class="dropdown-item" href="{% url 'mis_pedidos' %}">Historial de Compras</a></li>
                                     {% if user.is_staff %}
                                         <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-success" href="{% url 'producto_crear' %}">Nuevo Producto</a></li>
                                         <li><a class="dropdown-item text-info" href="/admin/">Panel de Admin</a></li>
                                     {% endif %}
                                     <li><hr class="dropdown-divider"></li>
@@ -92,6 +93,7 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             var toastElList = [].slice.call(document.querySelectorAll('.toast'));
@@ -100,10 +102,34 @@
             });
             toastList.forEach(toast => toast.show());
 
-            document.querySelectorAll('input, select, textarea').forEach(function(element) {
-                if (element.type !== 'checkbox' && element.type !== 'radio' && element.type !== 'submit') {
+            document.querySelectorAll('input, textarea').forEach(function(element) {
+                if (element.type !== 'checkbox' && element.type !== 'radio' && element.type !== 'submit' && element.type !== 'hidden') {
                     element.classList.add('form-control');
                 }
+            });
+
+            document.querySelectorAll('select').forEach(function(element) {
+                element.classList.add('form-select');
+            });
+
+            document.querySelectorAll('.form-confirmar').forEach(function(form) {
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: form.dataset.titulo || '¿Estás seguro?',
+                        text: form.dataset.texto || 'Esta acción no se puede deshacer.',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e74c3c',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: form.dataset.boton || 'Sí, continuar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.submit();
+                        }
+                    });
+                });
             });
         });
     </script>

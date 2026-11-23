@@ -1,0 +1,118 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Carrito - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold m-0"><i class="fas fa-shopping-cart me-2"></i>Carrito</h2>
+        <a href="{% url 'inicio' %}" class="btn btn-outline-primary btn-sm">Seguir comprando</a>
+    </div>
+
+    {% if items %}
+    <div class="row g-4">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        {% for item in items %}
+                        <li class="list-group-item p-3">
+                            <div class="row align-items-center g-3">
+                                <div class="col-12 col-md-5">
+                                    <a href="{% url 'producto_detalle' item.opcion.articulo.producto.pk %}" class="fw-bold text-decoration-none text-dark d-block">
+                                        {{ item.opcion.articulo.producto.nombre }}
+                                    </a>
+                                    <small class="text-muted d-block">{{ item.opcion.articulo.especificacion }}</small>
+                                    <span class="badge {% if item.opcion.estado == 'ALMACEN' %}bg-success{% elif item.opcion.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mt-1">
+                                        {{ item.opcion.get_estado_display }}
+                                    </span>
+                                    <div class="small text-muted mt-1">${{ item.opcion.precio }} c/u · Stock: {{ item.opcion.stock }}</div>
+                                    {% if item.sin_stock %}
+                                    <div class="small text-danger fw-bold mt-1">Stock insuficiente para esta cantidad</div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="col-7 col-md-4">
+                                    {% if item.opcion.stock >= item.minimo %}
+                                    <form method="POST" action="{% url 'carrito_actualizar' item.opcion.pk %}" class="d-flex gap-2">
+                                        {% csrf_token %}
+                                        <input type="number" name="cantidad" value="{{ item.cantidad }}" min="{{ item.minimo }}" max="{{ item.opcion.stock }}" class="form-control form-control-sm" style="max-width: 90px;" required>
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Actualizar</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="badge bg-danger">Agotado</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="col-5 col-md-3 text-end">
+                                    <div class="fw-bold fs-5 mb-1">${{ item.subtotal }}</div>
+                                    <form method="POST" action="{% url 'carrito_eliminar' item.opcion.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-link text-danger text-decoration-none p-0 small">
+                                            <i class="fas fa-trash-alt me-1"></i>Quitar
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <form method="POST" action="{% url 'carrito_vaciar' %}" class="form-confirmar" data-titulo="¿Vaciar carrito?" data-texto="Se quitarán todos los productos del carrito." data-boton="Sí, vaciar">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="fas fa-trash me-1"></i>Vaciar Carrito
+                </button>
+            </form>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Resumen del Pedido</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-muted">Total estimado</span>
+                        <span class="fs-4 fw-bold text-primary">${{ total }}</span>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        <i class="far fa-clock me-1"></i>Al confirmar, el stock quedará reservado durante 72 horas.
+                    </p>
+
+                    {% if hay_problemas_stock %}
+                    <div class="alert alert-danger small py-2 mb-3">
+                        Ajusta o elimina los artículos sin stock antes de confirmar el pedido.
+                    </div>
+                    {% endif %}
+
+                    {% if user.is_authenticated %}
+                    <form method="POST" action="{% url 'pedido_confirmar' %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="id_notas" class="form-label text-muted small text-uppercase">Notas de entrega o contacto</label>
+                            <textarea name="notas" id="id_notas" rows="3" class="form-control" placeholder="Municipio, dirección o teléfono de contacto..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100 fw-bold" {% if hay_problemas_stock %}disabled{% endif %}>
+                            <i class="fas fa-check-circle me-2"></i>Confirmar Pedido
+                        </button>
+                    </form>
+                    {% else %}
+                    <a href="{% url 'login' %}?next={% url 'carrito_ver' %}" class="btn btn-primary w-100 fw-bold">
+                        Iniciar sesión para pedir
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+        <h4 class="text-muted">Tu carrito está vacío</h4>
+        <p class="text-muted mb-4">Explora el catálogo y añade los equipos que necesites.</p>
+        <a href="{% url 'inicio' %}" class="btn btn-primary">Ir al catálogo</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -40,6 +40,13 @@
                     <div class="d-grid gap-2">
                         <a href="{% url 'usuario_editar' usuario.pk %}" class="btn btn-outline-primary">Editar Perfil</a>
                         <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary">Ver mis pedidos</a>
+                        {% if user == usuario %}
+                        <a href="{% url 'password_cambiar' %}" class="btn btn-outline-warning">Cambiar Contraseña</a>
+                        <form method="POST" action="{% url 'usuario_borrar' usuario.pk %}" class="form-confirmar d-grid" data-titulo="¿Eliminar tu cuenta?" data-texto="Se borrarán todos tus datos de forma permanente." data-boton="Sí, eliminar">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger">Eliminar Cuenta</button>
+                        </form>
+                        {% endif %}
                     </div>
                 </div>
             </div>

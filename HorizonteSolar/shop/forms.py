@@ -7,11 +7,28 @@ class UsuarioRegistroForm(UserCreationForm):
         model = Usuario
         fields = ('username', 'email', 'telefono')
 
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        return email.strip() if email and email.strip() else None
+
+    def clean_telefono(self):
+        telefono = self.cleaned_data.get('telefono')
+        return telefono.strip() if telefono and telefono.strip() else None
+
 class UsuarioForm(UserChangeForm):
     password = None
+
     class Meta:
         model = Usuario
         fields = ('username', 'email', 'telefono', 'first_name', 'last_name')
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        return email.strip() if email and email.strip() else None
+
+    def clean_telefono(self):
+        telefono = self.cleaned_data.get('telefono')
+        return telefono.strip() if telefono and telefono.strip() else None
 
 class ProductoForm(forms.ModelForm):
     class Meta:

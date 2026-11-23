@@ -9,33 +9,61 @@
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4">
                     <h2 class="text-center mb-4 fw-bold">Acceso</h2>
-                    
                     <form method="POST" action="{% url 'login' %}">
                         {% csrf_token %}
-                        
-                        <!-- CHIVATO DE ERRORES: Mostrará este mensaje si las credenciales fallan -->
                         {% if form.errors %}
                             <div class="alert alert-danger small py-2">
                                 Correo, teléfono o contraseña incorrectos.
                             </div>
                         {% endif %}
-                        
                         <div class="mb-3">
                             <label for="id_username" class="form-label text-muted small text-uppercase">Correo o Teléfono</label>
                             <input type="text" name="username" class="form-control" required id="id_username">
                         </div>
-                        
                         <div class="mb-4">
                             <label for="id_password" class="form-label text-muted small text-uppercase">Contraseña</label>
                             <input type="password" name="password" class="form-control" required id="id_password">
                         </div>
-                        
-                        <!-- Utilidad para que Django sepa a dónde devolverte si venías de una ruta protegida -->
                         <input type="hidden" name="next" value="{% if next %}{{ next }}{% else %}{% url 'inicio' %}{% endif %}">
-                        
                         <button type="submit" class="btn btn-primary w-100 mb-3 fw-bold">Entrar</button>
                     </form>
-                    
+                    <div class="text-center mt-3">
+                        <a href="{% url 'usuario_crear' %}" class="text-decoration-none small">¿No tienes cuenta? Regístrate aquí</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}{% extends 'shop/base.html' %}
+
+{% block title %}Iniciar Sesión - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <h2 class="text-center mb-4 fw-bold">Acceso</h2>
+                    <form method="POST" action="{% url 'login' %}">
+                        {% csrf_token %}
+                        {% if form.errors %}
+                            <div class="alert alert-danger small py-2">
+                                Correo, teléfono o contraseña incorrectos.
+                            </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label for="id_username" class="form-label text-muted small text-uppercase">Correo o Teléfono</label>
+                            <input type="text" name="username" class="form-control" required id="id_username">
+                        </div>
+                        <div class="mb-4">
+                            <label for="id_password" class="form-label text-muted small text-uppercase">Contraseña</label>
+                            <input type="password" name="password" class="form-control" required id="id_password">
+                        </div>
+                        <input type="hidden" name="next" value="{% if next %}{{ next }}{% else %}{% url 'inicio' %}{% endif %}">
+                        <button type="submit" class="btn btn-primary w-100 mb-3 fw-bold">Entrar</button>
+                    </form>
                     <div class="text-center mt-3">
                         <a href="{% url 'usuario_crear' %}" class="text-decoration-none small">¿No tienes cuenta? Regístrate aquí</a>
                     </div>

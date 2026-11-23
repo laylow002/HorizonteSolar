@@ -2,9 +2,22 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import *
 
-admin.site.register(Usuario, UserAdmin)
+@admin.register(Usuario)
+class UsuarioAdmin(UserAdmin):
+    list_display = ('username', 'email', 'telefono', 'is_staff', 'is_active')
+    fieldsets = UserAdmin.fieldsets + (
+        ('Contacto adicional', {'fields': ('telefono',)}),
+    )
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ('Contacto adicional', {'fields': ('email', 'telefono')}),
+    )
+
 admin.site.register(Categoria)
 admin.site.register(Subcategoria)
+
+class ImagenProductoInline(admin.TabularInline):
+    model = ImagenProducto
+    extra = 1
 
 class ArticuloEspecificoInline(admin.TabularInline):
     model = ArticuloEspecifico
@@ -12,9 +25,10 @@ class ArticuloEspecificoInline(admin.TabularInline):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'cantidadMinima')
+    list_display = ('nombre', 'categoria', 'subcategoria', 'cantidadMinima')
+    list_filter = ('categoria', 'subcategoria')
     search_fields = ('nombre',)
-    inlines = [ArticuloEspecificoInline]
+    inlines = [ImagenProductoInline, ArticuloEspecificoInline]
 
 class EstadoStockInline(admin.TabularInline):
     model = EstadoStock
