@@ -3,8 +3,127 @@
 
 {% block title %}{{ producto.nombre }} - Horizonte Solar{% endblock %}
 
+{% block css %}
+<style>
+    .hs-galeria-box {
+        background: #ffffff;
+        border: 1px solid var(--hs-border);
+        border-radius: var(--hs-radius-lg);
+        box-shadow: var(--hs-shadow-soft);
+        overflow: hidden;
+    }
+
+    .hs-galeria-img {
+        width: 100%;
+        height: 540px;
+        max-height: 70vh;
+        object-fit: contain;
+        padding: 1rem;
+        cursor: zoom-in;
+        background-color: #ffffff;
+        transition: transform 0.2s ease;
+    }
+
+    .hs-galeria-img:hover {
+        transform: scale(1.015);
+    }
+
+    .hs-carousel-btn {
+        width: 44px;
+        height: 44px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: rgba(34, 48, 66, 0.45);
+        border-radius: 50%;
+        margin: 0 12px;
+        opacity: 0.85;
+    }
+
+    .hs-carousel-btn:hover {
+        background: rgba(34, 48, 66, 0.75);
+        opacity: 1;
+    }
+
+    .hs-thumb {
+        width: 68px;
+        height: 68px;
+        object-fit: contain;
+        background: #ffffff;
+        border: 2px solid var(--hs-border);
+        border-radius: 12px;
+        padding: 4px;
+        cursor: pointer;
+        transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .hs-thumb:hover,
+    .hs-thumb.active {
+        border-color: var(--hs-primary);
+        transform: translateY(-2px);
+    }
+
+    /* Lightbox tipo Amazon */
+    .hs-lightbox {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.82);
+        backdrop-filter: blur(6px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        padding: 2rem;
+        cursor: zoom-out;
+    }
+
+    .hs-lightbox.abierto {
+        display: flex;
+    }
+
+    .hs-lightbox img {
+        max-width: 92vw;
+        max-height: 90vh;
+        object-fit: contain;
+        border-radius: 16px;
+        background: #ffffff;
+        padding: 0.75rem;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+        cursor: default;
+    }
+
+    .hs-lightbox-cerrar {
+        position: fixed;
+        top: 20px;
+        right: 24px;
+        width: 42px;
+        height: 42px;
+        border: none;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.92);
+        color: #1e293b;
+        font-size: 1.25rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        transition: transform 0.15s ease;
+    }
+
+    .hs-lightbox-cerrar:hover {
+        transform: scale(1.08);
+    }
+
+    @media (max-width: 767.98px) {
+        .hs-galeria-img {
+            height: 360px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block contenido %}
-<div class="container py-5">
+<div class="container-xl py-4 py-md-5">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{% url 'inicio' %}" class="text-decoration-none">Catálogo</a></li>
@@ -27,36 +146,50 @@
     </div>
     {% endif %}
 
-    <div class="row g-5">
-        <div class="col-12 col-md-6">
+    <div class="row g-4 g-lg-5 align-items-start">
+        <div class="col-12 col-lg-7">
             {% if producto.imagenes.exists %}
-                <div id="carruselProducto" class="carousel slide shadow-sm rounded" data-bs-ride="carousel">
-                    <div class="carousel-inner rounded">
-                        {% for imagen in producto.imagenes.all %}
-                            <div class="carousel-item {% if forloop.first %}active{% endif %}">
-                                <img src="{{ imagen.imagen.url }}" class="d-block w-100 object-fit-cover" style="height: 400px;" alt="{{ producto.nombre }}">
-                            </div>
-                        {% endfor %}
+                <div class="hs-galeria-box">
+                    <div id="carruselProducto" class="carousel slide" data-bs-ride="false">
+                        <div class="carousel-inner">
+                            {% for imagen in producto.imagenes.all %}
+                                <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                                    <img src="{{ imagen.imagen.url }}" class="d-block hs-galeria-img js-abrir-lightbox" alt="{{ producto.nombre }}" title="Pulsa para ampliar">
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% if producto.imagenes.count > 1 %}
+                            <button class="carousel-control-prev hs-carousel-btn" type="button" data-bs-target="#carruselProducto" data-bs-slide="prev">
+                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Anterior</span>
+                            </button>
+                            <button class="carousel-control-next hs-carousel-btn" type="button" data-bs-target="#carruselProducto" data-bs-slide="next">
+                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Siguiente</span>
+                            </button>
+                        {% endif %}
                     </div>
-                    {% if producto.imagenes.count > 1 %}
-                        <button class="carousel-control-prev" type="button" data-bs-target="#carruselProducto" data-bs-slide="prev">
-                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                            <span class="visually-hidden">Anterior</span>
-                        </button>
-                        <button class="carousel-control-next" type="button" data-bs-target="#carruselProducto" data-bs-slide="next">
-                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                            <span class="visually-hidden">Siguiente</span>
-                        </button>
-                    {% endif %}
                 </div>
+
+                {% if producto.imagenes.count > 1 %}
+                <div class="d-flex flex-wrap gap-2 mt-3 justify-content-center">
+                    {% for imagen in producto.imagenes.all %}
+                        <img src="{{ imagen.imagen.url }}"
+                             class="hs-thumb {% if forloop.first %}active{% endif %}"
+                             data-bs-target="#carruselProducto"
+                             data-bs-slide-to="{{ forloop.counter0 }}"
+                             alt="Miniatura {{ forloop.counter }}">
+                    {% endfor %}
+                </div>
+                {% endif %}
             {% else %}
-                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded shadow-sm" style="height: 400px;">
+                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded shadow-sm" style="height: 460px;">
                     <i class="fas fa-solar-panel fa-5x"></i>
                 </div>
             {% endif %}
         </div>
 
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-lg-5">
             <h1 class="fw-bold mb-2">{{ producto.nombre }}</h1>
 
             {% if producto.categoria %}
@@ -142,4 +275,62 @@
         </div>
     </div>
 </div>
+
+<!-- Lightbox para ampliar imagen -->
+<div id="hsLightbox" class="hs-lightbox" aria-hidden="true">
+    <button type="button" id="hsLightboxCerrar" class="hs-lightbox-cerrar" aria-label="Cerrar">
+        <i class="fas fa-times"></i>
+    </button>
+    <img id="hsLightboxImg" src="" alt="{{ producto.nombre }}">
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const lightbox = document.getElementById("hsLightbox");
+        const lightboxImg = document.getElementById("hsLightboxImg");
+        const btnCerrar = document.getElementById("hsLightboxCerrar");
+
+        function abrirLightbox(src) {
+            lightboxImg.src = src;
+            lightbox.classList.add("abierto");
+            document.body.style.overflow = "hidden";
+        }
+
+        function cerrarLightbox() {
+            lightbox.classList.remove("abierto");
+            document.body.style.overflow = "";
+        }
+
+        document.querySelectorAll(".js-abrir-lightbox").forEach(function (img) {
+            img.addEventListener("click", function () {
+                abrirLightbox(this.src);
+            });
+        });
+
+        lightbox.addEventListener("click", function (e) {
+            if (e.target === lightbox) {
+                cerrarLightbox();
+            }
+        });
+
+        btnCerrar.addEventListener("click", cerrarLightbox);
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && lightbox.classList.contains("abierto")) {
+                cerrarLightbox();
+            }
+        });
+
+        // Marca la miniatura activa al cambiar de foto en el carrusel
+        const carrusel = document.getElementById("carruselProducto");
+        const thumbs = document.querySelectorAll(".hs-thumb");
+        if (carrusel && thumbs.length) {
+            carrusel.addEventListener("slid.bs.carousel", function (e) {
+                thumbs.forEach((t, idx) => t.classList.toggle("active", idx === e.to));
+            });
+        }
+    });
+</script>
 {% endblock %}
