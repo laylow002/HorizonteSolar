@@ -2,6 +2,10 @@
 
 {% block title %}Nuevo Stock - Horizonte Solar{% endblock %}
 
+{% block css %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+{% endblock %}
+
 {% block contenido %}
 <div class="container py-5">
     <div class="row justify-content-center">
@@ -9,6 +13,21 @@
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5">
                     <h2 class="text-center mb-4 fw-bold">Nuevo Lote de Stock</h2>
+
+                    {% if producto_sin_especificacion %}
+                    <div class="alert alert-warning d-flex flex-column gap-2 mb-4">
+                        <div>
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>{{ producto_sin_especificacion.nombre }}</strong> todavía no tiene ninguna especificación creada. Crea una primero para poder añadirle stock.
+                        </div>
+                        <div>
+                            <a href="{% url 'especificacion_crear' %}?producto={{ producto_sin_especificacion.pk }}" class="btn btn-sm btn-warning fw-bold">
+                                <i class="fas fa-plus me-1"></i>Añadir Especificación a {{ producto_sin_especificacion.nombre }}
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     <form method="POST" novalidate>
                         {% csrf_token %}
                         {% if form.non_field_errors %}
@@ -16,6 +35,7 @@
                             {% for error in form.non_field_errors %}{{ error }}{% endfor %}
                         </div>
                         {% endif %}
+
                         {% for field in form %}
                         <div class="mb-3">
                             <label for="{{ field.id_for_label }}" class="form-label text-muted small text-uppercase">{{ field.label }}</label>
@@ -27,8 +47,13 @@
                             {% endif %}
                         </div>
                         {% endfor %}
+
                         <div class="d-flex justify-content-between mt-4">
+                            {% if producto_origen %}
+                            <a href="{% url 'producto_detalle' producto_origen.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                            {% else %}
                             <a href="{% url 'inicio' %}" class="btn btn-outline-secondary">Cancelar</a>
+                            {% endif %}
                             <button type="submit" class="btn btn-success px-4 fw-bold">Guardar Stock</button>
                         </div>
                     </form>
@@ -37,4 +62,22 @@
         </div>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const selectArticulo = document.getElementById("id_articulo");
+        if (selectArticulo && !selectArticulo.tomselect) {
+            selectArticulo.classList.remove("form-select");
+            new TomSelect(selectArticulo, {
+                create: false,
+                sortField: {
+                    field: "text",
+                    direction: "asc"
+                },
+                placeholder: "Escribe para buscar un producto o especificación..."
+            });
+        }
+    });
+</script>
 {% endblock %}

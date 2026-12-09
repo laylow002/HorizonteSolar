@@ -91,7 +91,7 @@
                         {% csrf_token %}
                         <div class="mb-3">
                             <label for="id_notas" class="form-label text-muted small text-uppercase">Notas de entrega o contacto</label>
-                            <textarea name="notas" id="id_notas" rows="3" class="form-control" placeholder="Municipio, dirección o teléfono de contacto..."></textarea>
+                            <textarea name="notas" id="id_notas" rows="3" class="form-control"></textarea>
                         </div>
                         <button type="submit" class="btn btn-success w-100 fw-bold" {% if hay_problemas_stock %}disabled{% endif %}>
                             <i class="fas fa-check-circle me-2"></i>Confirmar Pedido

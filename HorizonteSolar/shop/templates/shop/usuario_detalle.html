@@ -1,50 +1,65 @@
 {% extends 'shop/base.html' %}
 
-{% block title %}Mi Perfil - Horizonte Solar{% endblock %}
+{% block title %}Perfil de {{ usuario.username }} - Horizonte Solar{% endblock %}
 
 {% block contenido %}
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
+        <div class="col-12 col-md-10 col-lg-7">
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5">
                     <div class="text-center mb-4">
-                        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                            <i class="fas fa-user fa-3x"></i>
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 68px; height: 68px; background: var(--hs-primary-soft); color: var(--hs-primary);">
+                            <i class="fas fa-user fa-2x"></i>
                         </div>
-                        <h2 class="fw-bold">{{ usuario.username }}</h2>
-                        <p class="text-muted">Miembro desde {{ usuario.date_joined|date:"M Y" }}</p>
+                        <h2 class="fw-bold mb-1">{{ usuario.username }}</h2>
+                        {% if usuario.is_staff %}
+                        <span class="badge bg-info">Administrador</span>
+                        {% else %}
+                        <span class="badge bg-light">Cliente</span>
+                        {% endif %}
                     </div>
 
-                    <ul class="list-group list-group-flush mb-4">
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span class="text-muted"><i class="fas fa-envelope me-2"></i>Correo</span>
-                            <span class="fw-bold">{% if usuario.email %}{{ usuario.email }}{% else %}No configurado{% endif %}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span class="text-muted"><i class="fas fa-phone me-2"></i>Teléfono</span>
-                            <span class="fw-bold">{% if usuario.telefono %}{{ usuario.telefono }}{% else %}No configurado{% endif %}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span class="text-muted"><i class="fas fa-id-card me-2"></i>Nombre</span>
-                            <span class="fw-bold">
-                                {% if usuario.first_name or usuario.last_name %}
-                                    {{ usuario.first_name }} {{ usuario.last_name }}
-                                {% else %}
-                                    No configurado
-                                {% endif %}
-                            </span>
-                        </li>
-                    </ul>
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small text-uppercase fw-semibold">Nombre</span>
+                            <span class="fw-medium">{{ usuario.get_full_name|default:"No indicado" }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small text-uppercase fw-semibold">Correo</span>
+                            <span class="fw-medium">{{ usuario.email|default:"No indicado" }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small text-uppercase fw-semibold">Teléfono</span>
+                            <span class="fw-medium">{{ usuario.telefono|default:"No indicado" }}</span>
+                        </div>
+                    </div>
 
-                    <div class="d-grid gap-2">
-                        <a href="{% url 'usuario_editar' usuario.pk %}" class="btn btn-outline-primary">Editar Perfil</a>
-                        <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary">Ver mis pedidos</a>
+                    <div class="d-flex flex-wrap flex-lg-nowrap gap-2 justify-content-lg-between align-items-center">
+                        <div class="d-flex flex-wrap flex-lg-nowrap gap-2">
+                            <a href="{% url 'usuario_editar' usuario.pk %}" class="btn btn-primary btn-sm text-nowrap">
+                                <i class="fas fa-edit me-1"></i>Editar Perfil
+                            </a>
+                            {% if user == usuario %}
+                            <a href="{% url 'password_cambiar' %}" class="btn btn-outline-primary btn-sm text-nowrap">
+                                <i class="fas fa-key me-1"></i>Contraseña
+                            </a>
+                            {% endif %}
+                            <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary btn-sm text-nowrap">
+                                <i class="fas fa-receipt me-1"></i>{% if user.is_staff %}Administrar Pedidos{% else %}Mis Pedidos{% endif %}
+                            </a>
+                        </div>
+
                         {% if user == usuario %}
-                        <a href="{% url 'password_cambiar' %}" class="btn btn-outline-warning">Cambiar Contraseña</a>
-                        <form method="POST" action="{% url 'usuario_borrar' usuario.pk %}" class="form-confirmar d-grid" data-titulo="¿Eliminar tu cuenta?" data-texto="Se borrarán todos tus datos de forma permanente." data-boton="Sí, eliminar">
+                        <form method="POST" action="{% url 'usuario_borrar' usuario.pk %}" class="form-confirmar d-inline"
+                              data-titulo="¿Eliminar tu cuenta?"
+                              data-texto="Se borrarán tus datos y perderás el acceso a tus pedidos."
+                              data-palabra="ELIMINAR"
+                              data-boton="Sí, eliminar mi cuenta">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-danger">Eliminar Cuenta</button>
+                            <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">
+                                <i class="fas fa-trash-alt me-1"></i>Eliminar Cuenta
+                            </button>
                         </form>
                         {% endif %}
                     </div>

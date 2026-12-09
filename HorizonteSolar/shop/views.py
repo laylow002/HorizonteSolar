@@ -1,3 +1,4 @@
+import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -8,8 +9,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
-from .models import *
+from .emails import enviar_correo_pedido
 from .forms import *
+from .models import *
+
+logger = logging.getLogger(__name__)
+
+
+def _bloquear_compra_admin(request):
+    if request.user.is_authenticated and request.user.is_staff:
+        messages.warning(request, "Las cuentas de administrador no pueden usar el carrito ni realizar compras.")
+        return redirect("inicio")
+    return None
+
 
 class InicioView(ListView):
     template_name = "shop/inicio.html"
@@ -19,22 +31,20 @@ class InicioView(ListView):
 
     def get_queryset(self):
         Pedido.cancelar_caducados()
-        queryset = Producto.objects.select_related("categoria", "subcategoria").prefetch_related("imagenes").order_by("nombre")
+        queryset = Producto.objects.select_related("categoria").prefetch_related("imagenes").order_by("nombre")
         busqueda = self.request.GET.get("q")
         categoria_id = self.request.GET.get("categoria")
-        subcategoria_id = self.request.GET.get("subcategoria")
         if busqueda:
             queryset = queryset.filter(Q(nombre__icontains=busqueda) | Q(descripcion__icontains=busqueda))
         if categoria_id:
             queryset = queryset.filter(categoria_id=categoria_id)
-        if subcategoria_id:
-            queryset = queryset.filter(subcategoria_id=subcategoria_id)
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["categorias"] = Categoria.objects.all()
         return context
+
 
 class UsuarioCreateView(CreateView):
     template_name = "shop/usuario_crear.html"
@@ -45,6 +55,7 @@ class UsuarioCreateView(CreateView):
     def form_valid(self, form):
         messages.success(self.request, "Cuenta creada correctamente. Ya puedes iniciar sesión.")
         return super().form_valid(form)
+
 
 class UsuarioDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     template_name = "shop/usuario_detalle.html"
@@ -59,6 +70,7 @@ class UsuarioDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
             return super().handle_no_permission()
         messages.error(self.request, "No tienes permiso para ver este perfil.")
         return redirect("inicio")
+
 
 class UsuarioUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     template_name = "shop/usuario_editar.html"
@@ -79,12 +91,14 @@ class UsuarioUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         messages.success(self.request, "Perfil actualizado correctamente.")
         return reverse_lazy("usuario_detalle", kwargs={"pk": self.object.pk})
 
+
 class UsuarioPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     template_name = "shop/password_cambiar.html"
 
     def get_success_url(self):
         messages.success(self.request, "Contraseña actualizada correctamente.")
         return reverse_lazy("usuario_detalle", kwargs={"pk": self.request.user.pk})
+
 
 class UsuarioDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Usuario
@@ -105,6 +119,7 @@ class UsuarioDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     def get_success_url(self):
         messages.success(self.request, "Tu cuenta ha sido eliminada.")
         return super().get_success_url()
+
 
 class ProductoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Producto
@@ -130,6 +145,7 @@ class ProductoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     def get_success_url(self):
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.pk})
 
+
 class ProductoDetailView(DetailView):
     model = Producto
     template_name = "shop/producto_detalle.html"
@@ -148,6 +164,7 @@ class ProductoDetailView(DetailView):
             stock__gte=self.object.cantidadMinima,
         ).exists()
         return context
+
 
 class ProductoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Producto
@@ -174,6 +191,7 @@ class ProductoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     def get_success_url(self):
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.pk})
 
+
 class ProductoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Producto
     success_url = reverse_lazy("inicio")
@@ -193,6 +211,7 @@ class ProductoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     def get_success_url(self):
         messages.success(self.request, "Producto eliminado del catálogo.")
         return super().get_success_url()
+
 
 class ArticuloEspecificoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = ArticuloEspecifico
@@ -223,6 +242,7 @@ class ArticuloEspecificoCreateView(LoginRequiredMixin, UserPassesTestMixin, Crea
     def get_success_url(self):
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.producto.pk})
 
+
 class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = EstadoStock
     form_class = EstadoStockForm
@@ -237,12 +257,36 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
         messages.error(self.request, "No tienes permiso para añadir stock.")
         return redirect("inicio")
 
-    def get_form(self, form_class=None):
-        form = super().get_form(form_class)
+    def get_producto_param(self):
         producto_id = self.request.GET.get("producto")
         if producto_id and producto_id.isdigit():
-            form.fields["articulo"].queryset = ArticuloEspecifico.objects.filter(producto_id=producto_id)
+            return Producto.objects.filter(pk=producto_id).first()
+        return None
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["articulo"].queryset = ArticuloEspecifico.objects.select_related("producto").order_by(
+            "producto__nombre", "especificacion"
+        )
+        form.fields["articulo"].empty_label = "Escribe para buscar un producto o especificación..."
         return form
+
+    def get_initial(self):
+        initial = super().get_initial()
+        producto = self.get_producto_param()
+        if producto:
+            primer_articulo = producto.especificaciones.order_by("especificacion").first()
+            if primer_articulo:
+                initial["articulo"] = primer_articulo.pk
+        return initial
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        producto = self.get_producto_param()
+        context["producto_origen"] = producto
+        if producto and not producto.especificaciones.exists():
+            context["producto_sin_especificacion"] = producto
+        return context
 
     def form_valid(self, form):
         messages.success(self.request, "Lote de stock añadido correctamente.")
@@ -251,6 +295,7 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
     def get_success_url(self):
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.articulo.producto.pk})
 
+
 class PedidoListView(LoginRequiredMixin, ListView):
     model = Pedido
     template_name = "shop/mis_pedidos.html"
@@ -258,9 +303,35 @@ class PedidoListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         Pedido.cancelar_caducados()
-        if self.request.user.is_staff:
-            return Pedido.objects.select_related("usuario").order_by("-fecha")
-        return Pedido.objects.filter(usuario=self.request.user).order_by("-fecha")
+        queryset = (
+            Pedido.objects.select_related("usuario")
+            .prefetch_related("items__opcion_comprada__articulo__producto")
+            .order_by("-fecha")
+        )
+
+        if not self.request.user.is_staff:
+            return queryset.filter(usuario=self.request.user)
+
+        contacto = self.request.GET.get("contacto", "").strip()
+        producto = self.request.GET.get("producto", "").strip()
+        estado = self.request.GET.get("estado", "").strip()
+
+        if contacto:
+            queryset = queryset.filter(
+                Q(usuario__telefono__icontains=contacto)
+                | Q(usuario__email__icontains=contacto)
+                | Q(usuario__username__icontains=contacto)
+            )
+        if producto:
+            queryset = queryset.filter(
+                Q(items__opcion_comprada__articulo__producto__nombre__icontains=producto)
+                | Q(items__opcion_comprada__articulo__especificacion__icontains=producto)
+            )
+        if estado in ("PENDIENTE", "CONFIRMADO", "CANCELADO"):
+            queryset = queryset.filter(estado=estado)
+
+        return queryset.distinct()
+
 
 class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     model = Pedido
@@ -283,6 +354,7 @@ class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         if self.request.user.is_staff:
             context["form_estado"] = PedidoForm(instance=self.object)
         return context
+
 
 class PedidoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Pedido
@@ -315,6 +387,7 @@ class PedidoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     def get_success_url(self):
         return reverse_lazy("pedido_detalle", kwargs={"pk": self.object.pk})
 
+
 class PedidoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Pedido
 
@@ -346,7 +419,12 @@ class PedidoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     def get_success_url(self):
         return reverse_lazy("mis_pedidos")
 
+
 def carrito_ver(request):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     Pedido.cancelar_caducados()
     carrito = request.session.get("carrito", {})
     items = []
@@ -382,8 +460,13 @@ def carrito_ver(request):
         {"items": items, "total": total, "hay_problemas_stock": hay_problemas_stock},
     )
 
+
 @require_POST
 def carrito_agregar(request):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     Pedido.cancelar_caducados()
     opcion_id = request.POST.get("opcion_stock")
     if not opcion_id:
@@ -417,8 +500,13 @@ def carrito_agregar(request):
     messages.success(request, f"{producto.nombre} añadido al carrito.")
     return redirect("producto_detalle", pk=producto.pk)
 
+
 @require_POST
 def carrito_actualizar(request, opcion_id):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     Pedido.cancelar_caducados()
     carrito = request.session.get("carrito", {})
     clave = str(opcion_id)
@@ -453,8 +541,13 @@ def carrito_actualizar(request, opcion_id):
 
     return redirect("carrito_ver")
 
+
 @require_POST
 def carrito_eliminar(request, opcion_id):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     carrito = request.session.get("carrito", {})
     clave = str(opcion_id)
     if clave in carrito:
@@ -464,16 +557,26 @@ def carrito_eliminar(request, opcion_id):
         messages.info(request, "Artículo eliminado del carrito.")
     return redirect("carrito_ver")
 
+
 @require_POST
 def carrito_vaciar(request):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     request.session["carrito"] = {}
     request.session.modified = True
     messages.info(request, "Carrito vaciado.")
     return redirect("carrito_ver")
 
+
 @login_required
 @require_POST
 def pedido_confirmar(request):
+    bloqueo = _bloquear_compra_admin(request)
+    if bloqueo:
+        return bloqueo
+
     Pedido.cancelar_caducados()
     carrito = request.session.get("carrito", {})
     if not carrito:
@@ -509,5 +612,11 @@ def pedido_confirmar(request):
 
     request.session["carrito"] = {}
     request.session.modified = True
+
+    try:
+        enviar_correo_pedido(pedido)
+    except Exception:
+        logger.exception("Error enviando el correo del pedido #%s", pedido.id)
+
     messages.success(request, f"Pedido #{pedido.id} registrado. Tienes 72 horas para su confirmación.")
     return redirect("pedido_detalle", pk=pedido.pk)

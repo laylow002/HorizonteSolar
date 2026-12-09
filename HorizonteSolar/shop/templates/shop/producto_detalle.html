@@ -58,9 +58,9 @@
 
         <div class="col-12 col-md-6">
             <h1 class="fw-bold mb-2">{{ producto.nombre }}</h1>
-            
-            {% if producto.subcategoria %}
-                <span class="badge bg-info mb-3">{{ producto.subcategoria.nombre }}</span>
+
+            {% if producto.categoria %}
+                <span class="badge bg-light text-primary border mb-3">{{ producto.categoria.nombre }}</span>
             {% endif %}
 
             <p class="text-muted mb-4" style="white-space: pre-line;">{{ producto.descripcion }}</p>
@@ -87,9 +87,11 @@
                                 <div id="collapse{{ esp.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#acordeonEspecificaciones">
                                     <div class="accordion-body">
                                         {% for estado in esp.estados.all %}
-                                            <div class="form-check mb-2">
+                                            <div class="{% if not user.is_staff %}form-check{% endif %} mb-2">
+                                                {% if not user.is_staff %}
                                                 <input class="form-check-input" type="radio" name="opcion_stock" id="estado{{ estado.id }}" value="{{ estado.id }}" required {% if estado.stock < producto.cantidadMinima %}disabled{% endif %}>
-                                                <label class="form-check-label d-flex justify-content-between align-items-center w-100" for="estado{{ estado.id }}">
+                                                {% endif %}
+                                                <label class="{% if not user.is_staff %}form-check-label{% endif %} d-flex justify-content-between align-items-center w-100" for="estado{{ estado.id }}">
                                                     <span>
                                                         <span class="badge {% if estado.estado == 'ALMACEN' %}bg-success{% elif estado.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} me-2">
                                                             {{ estado.get_estado_display }}
@@ -104,7 +106,7 @@
                                                 </label>
                                             </div>
                                             {% if estado.descripcion_pago %}
-                                                <div class="small text-muted ms-4 mb-3 fst-italic">{{ estado.descripcion_pago }}</div>
+                                                <div class="small text-muted {% if not user.is_staff %}ms-4{% endif %} mb-3 fst-italic">{{ estado.descripcion_pago }}</div>
                                             {% endif %}
                                         {% endfor %}
                                     </div>
@@ -113,7 +115,11 @@
                         {% endfor %}
                     </div>
 
-                    {% if hay_stock_disponible %}
+                    {% if user.is_staff %}
+                    <div class="alert alert-light border mb-0 small text-muted">
+                        <i class="fas fa-user-shield me-2"></i>Modo administrador: el carrito y las compras están deshabilitados para cuentas de gestión.
+                    </div>
+                    {% elif hay_stock_disponible %}
                     <div class="d-flex gap-2">
                         <div style="width: 100px;">
                             <input type="number" name="cantidad" class="form-control" value="{{ producto.cantidadMinima }}" min="{{ producto.cantidadMinima }}" required>

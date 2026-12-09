@@ -13,7 +13,6 @@ class UsuarioAdmin(UserAdmin):
     )
 
 admin.site.register(Categoria)
-admin.site.register(Subcategoria)
 
 class ImagenProductoInline(admin.TabularInline):
     model = ImagenProducto
@@ -25,8 +24,8 @@ class ArticuloEspecificoInline(admin.TabularInline):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'categoria', 'subcategoria', 'cantidadMinima')
-    list_filter = ('categoria', 'subcategoria')
+    list_display = ('nombre', 'categoria', 'cantidadMinima')
+    list_filter = ('categoria',)
     search_fields = ('nombre',)
     inlines = [ImagenProductoInline, ArticuloEspecificoInline]
 

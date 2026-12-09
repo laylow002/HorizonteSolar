@@ -1,20 +1,61 @@
 {% extends 'shop/base.html' %}
 
-{% block title %}Mis Pedidos - Horizonte Solar{% endblock %}
+{% block title %}{% if user.is_staff %}Administrar Pedidos{% else %}Mis Pedidos{% endif %} - Horizonte Solar{% endblock %}
 
 {% block contenido %}
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold m-0"><i class="fas fa-box-open me-2"></i>{% if user.is_staff %}Pedidos{% else %}Mis Pedidos{% endif %}</h2>
-        <a href="{% url 'inicio' %}" class="btn btn-outline-primary btn-sm">Seguir comprando</a>
+        <h2 class="fw-bold m-0">
+            <i class="fas {% if user.is_staff %}fa-clipboard-list{% else %}fa-box-open{% endif %} me-2"></i>
+            {% if user.is_staff %}Administrar Pedidos{% else %}Mis Pedidos{% endif %}
+        </h2>
+        <a href="{% url 'inicio' %}" class="btn btn-outline-primary btn-sm">
+            {% if user.is_staff %}Volver al catálogo{% else %}Seguir comprando{% endif %}
+        </a>
     </div>
+
+    {% if user.is_staff %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form method="GET" action="{% url 'mis_pedidos' %}" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label for="filtro_contacto" class="form-label small text-muted text-uppercase mb-1">Teléfono o Correo</label>
+                    <input type="search" id="filtro_contacto" name="contacto" class="form-control" value="{{ request.GET.contacto }}">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="filtro_producto" class="form-label small text-muted text-uppercase mb-1">Producto</label>
+                    <input type="search" id="filtro_producto" name="producto" class="form-control" value="{{ request.GET.producto }}">
+                </div>
+                <div class="col-12 col-md-2">
+                    <label for="filtro_estado" class="form-label small text-muted text-uppercase mb-1">Estado</label>
+                    <select id="filtro_estado" name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="PENDIENTE" {% if request.GET.estado == 'PENDIENTE' %}selected{% endif %}>Pendiente</option>
+                        <option value="CONFIRMADO" {% if request.GET.estado == 'CONFIRMADO' %}selected{% endif %}>Confirmado</option>
+                        <option value="CANCELADO" {% if request.GET.estado == 'CANCELADO' %}selected{% endif %}>Cancelado</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fas fa-search me-1"></i>Buscar
+                    </button>
+                    {% if request.GET.contacto or request.GET.producto or request.GET.estado %}
+                    <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-secondary" title="Limpiar filtros">
+                        <i class="fas fa-times"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="row g-3">
         {% for pedido in pedidos %}
             <div class="col-12 col-md-6 col-lg-4">
                 <div class="card shadow-sm border-0 h-100">
                     <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
-                        <span class="text-muted small">Pedido #{{ pedido.id }}</span>
+                        <span class="text-muted small fw-bold">Pedido #{{ pedido.id }}</span>
                         <span class="badge 
                             {% if pedido.estado == 'PENDIENTE' %}bg-warning text-dark
                             {% elif pedido.estado == 'CONFIRMADO' %}bg-success
@@ -25,12 +66,36 @@
                     </div>
                     <div class="card-body d-flex flex-column">
                         {% if user.is_staff %}
-                        <p class="card-text mb-1 small"><i class="fas fa-user me-2 text-muted"></i>{{ pedido.usuario.username }}</p>
+                        <p class="card-text mb-1 small"><i class="fas fa-user me-2 text-muted"></i><strong>{{ pedido.usuario.username }}</strong></p>
+                        {% if pedido.usuario.telefono %}
+                        <p class="card-text mb-1 small"><i class="fas fa-phone me-2 text-muted"></i>{{ pedido.usuario.telefono }}</p>
                         {% endif %}
-                        <p class="card-text mb-1"><i class="far fa-calendar-alt me-2 text-muted"></i>{{ pedido.fecha|date:"d M Y, H:i" }}</p>
+                        {% if pedido.usuario.email %}
+                        <p class="card-text mb-2 small text-truncate"><i class="fas fa-envelope me-2 text-muted"></i>{{ pedido.usuario.email }}</p>
+                        {% endif %}
+                        {% endif %}
+
+                        <p class="card-text mb-1 small"><i class="far fa-calendar-alt me-2 text-muted"></i>{{ pedido.fecha|date:"d M Y, H:i" }}</p>
                         {% if pedido.estado == 'PENDIENTE' %}
-                        <p class="card-text mb-1 small text-danger"><i class="far fa-clock me-2"></i>Caduca: {{ pedido.fecha_caducidad|date:"d M Y, H:i" }}</p>
+                        <p class="card-text mb-2 small text-danger"><i class="far fa-clock me-2"></i>Caduca: {{ pedido.fecha_caducidad|date:"d M Y, H:i" }}</p>
                         {% endif %}
+
+                        {% if user.is_staff %}
+                        <ul class="list-unstyled small text-muted border-top pt-2 mb-2">
+                            {% for item in pedido.items.all %}
+                            <li class="text-truncate">
+                                <i class="fas fa-angle-right me-1"></i>
+                                {{ item.cantidad }}x
+                                {% if item.opcion_comprada %}
+                                    {{ item.opcion_comprada.articulo.producto.nombre }} ({{ item.opcion_comprada.articulo.especificacion }})
+                                {% else %}
+                                    Producto eliminado
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+
                         <p class="card-text mb-3"><i class="fas fa-coins me-2 text-muted"></i><strong>Total: ${{ pedido.calcular_total }}</strong></p>
                         
                         <a href="{% url 'pedido_detalle' pedido.pk %}" class="btn btn-primary w-100 btn-sm mt-auto">Ver detalles</a>
@@ -40,9 +105,20 @@
         {% empty %}
             <div class="col-12 text-center py-5">
                 <i class="fas fa-receipt fa-4x text-muted mb-3"></i>
-                <h4 class="text-muted">Aún no tienes pedidos</h4>
-                <p class="text-muted mb-4">Cuando realices una compra, aparecerá aquí.</p>
-                <a href="{% url 'inicio' %}" class="btn btn-primary">Ir al catálogo</a>
+                {% if user.is_staff %}
+                    {% if request.GET.contacto or request.GET.producto or request.GET.estado %}
+                        <h4 class="text-muted">No hay pedidos que coincidan con la búsqueda</h4>
+                        <p class="text-muted mb-4">Prueba con otro teléfono, correo o nombre de producto.</p>
+                        <a href="{% url 'mis_pedidos' %}" class="btn btn-outline-primary">Ver todos los pedidos</a>
+                    {% else %}
+                        <h4 class="text-muted">Todavía no hay pedidos registrados</h4>
+                        <p class="text-muted mb-4">Cuando un cliente realice una compra, aparecerá aquí.</p>
+                    {% endif %}
+                {% else %}
+                    <h4 class="text-muted">Aún no tienes pedidos</h4>
+                    <p class="text-muted mb-4">Cuando realices una compra, aparecerá aquí.</p>
+                    <a href="{% url 'inicio' %}" class="btn btn-primary">Ir al catálogo</a>
+                {% endif %}
             </div>
         {% endfor %}
     </div>

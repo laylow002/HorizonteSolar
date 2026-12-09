@@ -4,6 +4,14 @@ from django.contrib.messages import constants as messages
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+env_path = BASE_DIR / '.env'
+if env_path.exists():
+    for line in env_path.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if line and not line.startswith('#') and '=' in line:
+            key, value = line.split('=', 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
 SECRET_KEY = 'django-insecure-$*z23wr)((ocg_@uq=g*_nc^k*mhwfcd6t(vg#c$9#pd$7b16w'
 
 DEBUG = True
@@ -92,11 +100,9 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', 'Horizonte Solar <onboarding@resend.dev>')
+PEDIDOS_EMAIL_DESTINO = os.environ.get('PEDIDOS_EMAIL_DESTINO', 'labdielmv@gmail.com')
 
 AUTH_USER_MODEL = 'shop.Usuario'
 
