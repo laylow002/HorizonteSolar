@@ -9,6 +9,7 @@
 
 .producto-card {
     transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    overflow: hidden;
 }
 
 .producto-card:hover {
@@ -17,9 +18,73 @@
 }
 
 .producto-card-img {
-    height: 165px;
+    height: 200px;
 }
 
-.object-fit-cover {
-    object-fit: cover;
+img.producto-card-img {
+    width: 100%;
+    object-fit: contain;
+    background-color: #ffffff;
+    padding: 0.35rem;
+}
+
+.producto-card-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.producto-card-titulo {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.3;
+    min-height: 2.6em;
+}
+
+.producto-card-precio {
+    font-size: 0.95rem;
+}
+
+.producto-card-sin-stock {
+    font-size: 0.8rem;
+}
+
+@media (max-width: 575.98px) {
+    .hs-catalogo-container {
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+    }
+
+    .producto-card-img {
+        height: 140px;
+    }
+
+    img.producto-card-img {
+        padding: 0.25rem;
+    }
+
+    .producto-card-badge {
+        font-size: 0.68rem;
+        padding: 0.22rem 0.45rem;
+    }
+
+    .producto-card-titulo {
+        font-size: 0.85rem;
+    }
+
+    .producto-card-precio {
+        font-size: 0.9rem;
+    }
+
+    .producto-card-sin-stock {
+        font-size: 0.74rem;
+    }
+
+    .producto-card-btn {
+        font-size: 0.78rem;
+        padding: 0.3rem 0.5rem;
+    }
 }
