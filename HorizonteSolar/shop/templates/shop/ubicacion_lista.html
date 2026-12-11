@@ -1,0 +1,49 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Ubicaciones - Horizonte Solar{% endblock %}
+
+{% block contenido %}
+<div class="container py-4 py-md-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold mb-0">Ubicaciones</h2>
+        <a href="{% url 'ubicacion_crear' %}" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i>Nueva Ubicación
+        </a>
+    </div>
+
+    {% if ubicaciones %}
+        <div class="table-responsive bg-white rounded shadow-sm border">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ubicacion in ubicaciones %}
+                    <tr>
+                        <td class="fw-semibold">{{ ubicacion.nombre }}</td>
+                        <td>
+                            <span class="badge {% if ubicacion.tipo == 'ALMACEN' %}bg-success{% elif ubicacion.tipo == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ ubicacion.get_tipo_display }}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'ubicacion_editar' ubicacion.pk %}" class="btn btn-outline-primary btn-sm">Editar</a>
+                            <form method="POST" action="{% url 'ubicacion_eliminar' ubicacion.pk %}" class="form-confirmar d-inline" data-titulo="¿Eliminar ubicación?" data-texto="Los stocks asociados conservarán su tipo base pero quedarán sin ubicación asignada." data-boton="Sí, eliminar">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-light border">No hay ubicaciones creadas todavía.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 {% extends 'shop/base.html' %}
 
-{% block title %}Nuevo Stock - Horizonte Solar{% endblock %}
+{% block title %}{% if object %}Editar Stock{% else %}Nuevo Stock{% endif %} - Horizonte Solar{% endblock %}
 
 {% block css %}
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
@@ -12,7 +12,23 @@
         <div class="col-12 col-md-8 col-lg-6">
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5">
-                    <h2 class="text-center mb-4 fw-bold">Nuevo Lote de Stock</h2>
+                    <h2 class="text-center mb-4 fw-bold">{% if object %}Editar Lote de Stock{% else %}Nuevo Lote de Stock{% endif %}</h2>
+
+                    {% if sin_ubicaciones %}
+                    <div class="alert alert-warning d-flex flex-column gap-2 mb-4">
+                        <div>
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Todavía no hay ninguna ubicación creada (Almacén 1, En Tránsito 1, etc.).
+                        </div>
+                        {% if user.es_admin %}
+                        <div>
+                            <a href="{% url 'ubicacion_crear' %}" class="btn btn-sm btn-warning fw-bold">
+                                <i class="fas fa-plus me-1"></i>Crear primera ubicación
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
 
                     {% if producto_sin_especificacion %}
                     <div class="alert alert-warning d-flex flex-column gap-2 mb-4">

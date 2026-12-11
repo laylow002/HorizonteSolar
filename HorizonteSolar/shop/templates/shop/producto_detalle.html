@@ -134,7 +134,7 @@
         </ol>
     </nav>
 
-    {% if user.is_staff %}
+    {% if user.is_authenticated and user.puede_gestionar_catalogo %}
     <div class="d-flex flex-wrap gap-2 mb-4">
         <a href="{% url 'producto_editar' producto.pk %}" class="btn btn-outline-primary btn-sm">Editar Producto</a>
         <a href="{% url 'especificacion_crear' %}?producto={{ producto.pk }}" class="btn btn-outline-success btn-sm">Añadir Especificación</a>
@@ -204,10 +204,14 @@
                 </a>
             {% endif %}
 
+            {% if user.is_authenticated and user.es_gestion %}
+            <div class="bg-white p-4 rounded shadow-sm border">
+            {% else %}
             <form method="POST" action="{% url 'carrito_agregar' %}" class="bg-white p-4 rounded shadow-sm border">
                 {% csrf_token %}
+            {% endif %}
                 <h5 class="mb-3">Opciones disponibles</h5>
-                
+
                 {% if especificaciones %}
                     <div class="accordion mb-4" id="acordeonEspecificaciones">
                         {% for esp in especificaciones %}
@@ -219,15 +223,30 @@
                                 </h2>
                                 <div id="collapse{{ esp.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#acordeonEspecificaciones">
                                     <div class="accordion-body">
+                                        {% if user.is_authenticated and user.puede_gestionar_catalogo %}
+                                        <div class="d-flex flex-wrap gap-1 mb-3 pb-2 border-bottom">
+                                            <a href="{% url 'stock_crear' %}?producto={{ producto.pk }}&articulo={{ esp.pk }}" class="btn btn-outline-info btn-sm py-0 px-2">
+                                                <i class="fas fa-plus me-1"></i>Stock
+                                            </a>
+                                            <a href="{% url 'especificacion_editar' esp.pk %}" class="btn btn-outline-primary btn-sm py-0 px-2">
+                                                <i class="fas fa-pen me-1"></i>Editar
+                                            </a>
+                                            <form method="POST" action="{% url 'especificacion_eliminar' esp.pk %}" class="form-confirmar d-inline" data-titulo="¿Eliminar especificación?" data-texto="Se eliminará «{{ esp.especificacion }}» junto con todos sus lotes de stock." data-boton="Sí, eliminar">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">
+                                                    <i class="fas fa-trash me-1"></i>Eliminar
+                                                </button>
+                                            </form>
+                                        </div>
+                                        {% endif %}
+
                                         {% for estado in esp.estados.all %}
-                                            <div class="{% if not user.is_staff %}form-check{% endif %} mb-2">
-                                                {% if not user.is_staff %}
-                                                <input class="form-check-input" type="radio" name="opcion_stock" id="estado{{ estado.id }}" value="{{ estado.id }}" required {% if estado.stock < producto.cantidadMinima %}disabled{% endif %}>
-                                                {% endif %}
-                                                <label class="{% if not user.is_staff %}form-check-label{% endif %} d-flex justify-content-between align-items-center w-100" for="estado{{ estado.id }}">
+                                            <div class="form-check mb-2">
+                                                <input class="form-check-input" type="radio" name="opcion_stock" id="estado{{ estado.id }}" value="{{ estado.id }}" required {% if estado.stock < producto.cantidadMinima %}disabled{% elif user.is_authenticated and user.es_gestion %}disabled{% endif %}>
+                                                <label class="form-check-label d-flex justify-content-between align-items-center w-100" for="estado{{ estado.id }}">
                                                     <span>
                                                         <span class="badge {% if estado.estado == 'ALMACEN' %}bg-success{% elif estado.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} me-2">
-                                                            {{ estado.get_estado_display }}
+                                                            {{ estado.nombre_ubicacion }}
                                                         </span>
                                                         <span class="fw-bold">${{ estado.precio }}</span>
                                                     </span>
@@ -239,8 +258,19 @@
                                                 </label>
                                             </div>
                                             {% if estado.descripcion_pago %}
-                                                <div class="small text-muted {% if not user.is_staff %}ms-4{% endif %} mb-3 fst-italic">{{ estado.descripcion_pago }}</div>
+                                                <div class="small text-muted ms-4 mb-2 fst-italic">{{ estado.descripcion_pago }}</div>
                                             {% endif %}
+                                            {% if user.is_authenticated and user.puede_gestionar_catalogo %}
+                                            <div class="d-flex gap-1 ms-4 mb-3">
+                                                <a href="{% url 'stock_editar' estado.pk %}" class="btn btn-outline-primary btn-sm py-0 px-2">Editar stock</a>
+                                                <form method="POST" action="{% url 'stock_eliminar' estado.pk %}" class="form-confirmar d-inline" data-titulo="¿Eliminar lote de stock?" data-texto="Se borrará este lote de {{ estado.nombre_ubicacion }}." data-boton="Sí, eliminar">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Eliminar</button>
+                                                </form>
+                                            </div>
+                                            {% endif %}
+                                        {% empty %}
+                                            <div class="small text-muted fst-italic">Esta especificación aún no tiene stock configurado.</div>
                                         {% endfor %}
                                     </div>
                                 </div>
@@ -248,10 +278,24 @@
                         {% endfor %}
                     </div>
 
-                    {% if user.is_staff %}
-                    <div class="alert alert-light border mb-0 small text-muted">
-                        <i class="fas fa-user-shield me-2"></i>Modo administrador: el carrito y las compras están deshabilitados para cuentas de gestión.
-                    </div>
+                    {% if user.is_authenticated and user.es_gestion %}
+                        {% if hay_stock_disponible %}
+                        <div class="d-flex gap-2 mb-3">
+                            <div style="width: 100px;">
+                                <input type="number" class="form-control" value="{{ producto.cantidadMinima }}" disabled>
+                            </div>
+                            <button type="button" class="btn btn-primary flex-grow-1" disabled>
+                                <i class="fas fa-cart-plus me-2"></i>Añadir al Carrito
+                            </button>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-danger mb-3">
+                            <i class="fas fa-times-circle me-2"></i>Actualmente todas las opciones están agotadas.
+                        </div>
+                        {% endif %}
+                        <div class="alert alert-light border mb-0 small text-muted">
+                            <i class="fas fa-user-shield me-2"></i>Vista previa de gestión: el carrito y las compras están deshabilitados para tu cuenta.
+                        </div>
                     {% elif hay_stock_disponible %}
                     <div class="d-flex gap-2">
                         <div style="width: 100px;">
@@ -271,7 +315,11 @@
                         <i class="fas fa-exclamation-triangle me-2"></i>Este producto no tiene opciones de stock configuradas actualmente.
                     </div>
                 {% endif %}
+            {% if user.is_authenticated and user.es_gestion %}
+            </div>
+            {% else %}
             </form>
+            {% endif %}
         </div>
     </div>
 </div>

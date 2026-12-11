@@ -20,11 +20,11 @@ def enviar_correo_pedido(pedido):
     lineas_texto = []
     filas_html = []
 
-    for item in pedido.items.select_related("opcion_comprada__articulo__producto").all():
+    for item in pedido.items.select_related("opcion_comprada__articulo__producto", "opcion_comprada__ubicacion").all():
         if item.opcion_comprada:
             producto = item.opcion_comprada.articulo.producto.nombre
             especificacion = item.opcion_comprada.articulo.especificacion
-            estado = item.opcion_comprada.get_estado_display()
+            estado = item.opcion_comprada.nombre_ubicacion
             lineas_texto.append(
                 f"- {item.cantidad}x {producto} ({especificacion}) [{estado}] "
                 f"| ${item.precio} c/u -> Subtotal: ${item.subtotal()}"

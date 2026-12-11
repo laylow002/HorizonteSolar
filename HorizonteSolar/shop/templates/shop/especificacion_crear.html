@@ -1,6 +1,6 @@
 {% extends 'shop/base.html' %}
 
-{% block title %}Nueva Especificación - Horizonte Solar{% endblock %}
+{% block title %}{% if object %}Editar Especificación{% else %}Nueva Especificación{% endif %} - Horizonte Solar{% endblock %}
 
 {% block contenido %}
 <div class="container py-5">
@@ -8,7 +8,7 @@
         <div class="col-12 col-md-8 col-lg-6">
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5">
-                    <h2 class="text-center mb-4 fw-bold">Nueva Especificación</h2>
+                    <h2 class="text-center mb-4 fw-bold">{% if object %}Editar Especificación{% else %}Nueva Especificación{% endif %}</h2>
                     <form method="POST" novalidate>
                         {% csrf_token %}
                         {% if form.non_field_errors %}
@@ -28,7 +28,11 @@
                         </div>
                         {% endfor %}
                         <div class="d-flex justify-content-between mt-4">
+                            {% if producto_origen %}
+                            <a href="{% url 'producto_detalle' producto_origen.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                            {% else %}
                             <a href="{% url 'inicio' %}" class="btn btn-outline-secondary">Cancelar</a>
+                            {% endif %}
                             <button type="submit" class="btn btn-success px-4 fw-bold">Guardar</button>
                         </div>
                     </form>

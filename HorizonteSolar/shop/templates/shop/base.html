@@ -31,13 +31,13 @@
                 
                 <div class="collapse navbar-collapse" id="navbarPrincipal">
                     <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-2 mt-lg-0">
-                        {% if user.is_staff %}
+                        {% if user.is_authenticated and user.puede_gestionar_pedidos %}
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'mis_pedidos' %}">
                                 <i class="fas fa-clipboard-list me-1"></i>Administrar Pedidos
                             </a>
                         </li>
-                        {% else %}
+                        {% elif not user.is_authenticated or not user.es_gestion %}
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'carrito_ver' %}">
                                 <i class="fas fa-shopping-cart me-1"></i>Carrito
@@ -53,15 +53,25 @@
                                 </a>
                                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="menuUsuario">
                                     <li><a class="dropdown-item" href="{% url 'usuario_detalle' user.pk %}"><i class="far fa-user me-2 text-muted"></i>Mi Perfil</a></li>
-                                    <li>
-                                        <a class="dropdown-item" href="{% url 'mis_pedidos' %}">
-                                            <i class="fas {% if user.is_staff %}fa-clipboard-list{% else %}fa-receipt{% endif %} me-2 text-muted"></i>
-                                            {% if user.is_staff %}Administrar Pedidos{% else %}Historial de Compras{% endif %}
-                                        </a>
-                                    </li>
-                                    {% if user.is_staff %}
+                                    {% if user.puede_gestionar_pedidos %}
+                                        <li>
+                                            <a class="dropdown-item" href="{% url 'mis_pedidos' %}">
+                                                <i class="fas fa-clipboard-list me-2 text-muted"></i>Administrar Pedidos
+                                            </a>
+                                        </li>
+                                    {% elif not user.es_gestion %}
+                                        <li>
+                                            <a class="dropdown-item" href="{% url 'mis_pedidos' %}">
+                                                <i class="fas fa-receipt me-2 text-muted"></i>Historial de Compras
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    {% if user.puede_gestionar_catalogo %}
                                         <li><hr class="dropdown-divider"></li>
                                         <li><a class="dropdown-item text-success" href="{% url 'producto_crear' %}"><i class="fas fa-plus me-2"></i>Nuevo Producto</a></li>
+                                    {% endif %}
+                                    {% if user.es_admin %}
+                                        <li><a class="dropdown-item text-primary" href="{% url 'ubicacion_lista' %}"><i class="fas fa-warehouse me-2"></i>Ubicaciones</a></li>
                                         <li><a class="dropdown-item text-info" href="/admin/"><i class="fas fa-sliders-h me-2"></i>Panel de Admin</a></li>
                                     {% endif %}
                                     <li><hr class="dropdown-divider"></li>

@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 def _bloquear_compra_admin(request):
-    if request.user.is_authenticated and request.user.is_staff:
-        messages.warning(request, "Las cuentas de administrador no pueden usar el carrito ni realizar compras.")
+    if request.user.is_authenticated and request.user.es_gestion:
+        messages.warning(request, "Las cuentas de gestión no pueden usar el carrito ni realizar compras.")
         return redirect("inicio")
     return None
 
@@ -27,7 +27,7 @@ class InicioView(ListView):
     template_name = "shop/inicio.html"
     model = Producto
     context_object_name = "productos"
-    paginate_by = 12
+    paginate_by = 15
 
     def get_queryset(self):
         Pedido.cancelar_caducados()
@@ -63,7 +63,7 @@ class UsuarioDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     context_object_name = "usuario"
 
     def test_func(self):
-        return self.request.user == self.get_object() or self.request.user.is_staff
+        return self.request.user == self.get_object() or self.request.user.es_admin
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -79,7 +79,7 @@ class UsuarioUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     context_object_name = "usuario"
 
     def test_func(self):
-        return self.request.user == self.get_object() or self.request.user.is_staff
+        return self.request.user == self.get_object() or self.request.user.es_admin
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -121,13 +121,91 @@ class UsuarioDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
         return super().get_success_url()
 
 
+class UbicacionListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = Ubicacion
+    template_name = "shop/ubicacion_lista.html"
+    context_object_name = "ubicaciones"
+
+    def test_func(self):
+        return self.request.user.es_admin
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para gestionar ubicaciones.")
+        return redirect("inicio")
+
+
+class UbicacionCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+    model = Ubicacion
+    form_class = UbicacionForm
+    template_name = "shop/ubicacion_form.html"
+    success_url = reverse_lazy("ubicacion_lista")
+
+    def test_func(self):
+        return self.request.user.es_admin
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para crear ubicaciones.")
+        return redirect("inicio")
+
+    def form_valid(self, form):
+        messages.success(self.request, "Ubicación creada correctamente.")
+        return super().form_valid(form)
+
+
+class UbicacionUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = Ubicacion
+    form_class = UbicacionForm
+    template_name = "shop/ubicacion_form.html"
+    success_url = reverse_lazy("ubicacion_lista")
+
+    def test_func(self):
+        return self.request.user.es_admin
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para editar ubicaciones.")
+        return redirect("inicio")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        self.object.stocks.update(estado=self.object.tipo)
+        messages.success(self.request, "Ubicación actualizada correctamente.")
+        return response
+
+
+class UbicacionDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = Ubicacion
+    success_url = reverse_lazy("ubicacion_lista")
+
+    def test_func(self):
+        return self.request.user.es_admin
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para eliminar ubicaciones.")
+        return redirect("inicio")
+
+    def get(self, request, *args, **kwargs):
+        return redirect("ubicacion_lista")
+
+    def get_success_url(self):
+        messages.success(self.request, "Ubicación eliminada correctamente.")
+        return super().get_success_url()
+
+
 class ProductoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = Producto
     form_class = ProductoForm
     template_name = "shop/producto_crear.html"
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_catalogo
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -138,7 +216,7 @@ class ProductoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         for i, img in enumerate(self.request.FILES.getlist("imagenes")):
-            ImagenProducto.objects.create(producto=self.object, imagen=img, orden=i)
+            ImagenProducto.objects.create(producto=self.object, imagen=img, orden=i, es_portada=(i == 0))
         messages.success(self.request, "Producto creado correctamente en el catálogo.")
         return response
 
@@ -154,11 +232,18 @@ class ProductoDetailView(DetailView):
     def get_context_data(self, **kwargs):
         Pedido.cancelar_caducados()
         context = super().get_context_data(**kwargs)
-        context["especificaciones"] = (
-            self.object.especificaciones.filter(estados__isnull=False)
-            .distinct()
-            .prefetch_related("estados")
-        )
+        user = self.request.user
+        if user.is_authenticated and user.puede_gestionar_catalogo:
+            context["especificaciones"] = (
+                self.object.especificaciones.all()
+                .prefetch_related("estados__ubicacion")
+            )
+        else:
+            context["especificaciones"] = (
+                self.object.especificaciones.filter(estados__isnull=False)
+                .distinct()
+                .prefetch_related("estados__ubicacion")
+            )
         context["hay_stock_disponible"] = EstadoStock.objects.filter(
             articulo__producto=self.object,
             stock__gte=self.object.cantidadMinima,
@@ -172,7 +257,7 @@ class ProductoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     template_name = "shop/producto_editar.html"
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_catalogo
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -184,7 +269,12 @@ class ProductoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         response = super().form_valid(form)
         orden_base = self.object.imagenes.count()
         for i, img in enumerate(self.request.FILES.getlist("imagenes")):
-            ImagenProducto.objects.create(producto=self.object, imagen=img, orden=orden_base + i)
+            ImagenProducto.objects.create(
+                producto=self.object,
+                imagen=img,
+                orden=orden_base + i,
+                es_portada=(orden_base == 0 and i == 0),
+            )
         messages.success(self.request, "Producto actualizado.")
         return response
 
@@ -197,7 +287,7 @@ class ProductoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     success_url = reverse_lazy("inicio")
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_catalogo
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -213,13 +303,52 @@ class ProductoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
         return super().get_success_url()
 
 
+@login_required
+@require_POST
+def imagen_marcar_portada(request, pk):
+    if not request.user.puede_gestionar_catalogo:
+        messages.error(request, "No tienes permiso para modificar imágenes.")
+        return redirect("inicio")
+
+    imagen = get_object_or_404(ImagenProducto, pk=pk)
+    imagen.es_portada = True
+    imagen.save()
+    messages.success(request, "Portada del producto actualizada.")
+    return redirect("producto_editar", pk=imagen.producto_id)
+
+
+@login_required
+@require_POST
+def imagen_eliminar(request, pk):
+    if not request.user.puede_gestionar_catalogo:
+        messages.error(request, "No tienes permiso para eliminar imágenes.")
+        return redirect("inicio")
+
+    imagen = get_object_or_404(ImagenProducto, pk=pk)
+    producto = imagen.producto
+    era_portada = imagen.es_portada
+
+    if imagen.imagen:
+        imagen.imagen.delete(save=False)
+    imagen.delete()
+
+    if era_portada:
+        siguiente = producto.imagenes.first()
+        if siguiente:
+            siguiente.es_portada = True
+            siguiente.save()
+
+    messages.success(request, "Imagen eliminada correctamente.")
+    return redirect("producto_editar", pk=producto.pk)
+
+
 class ArticuloEspecificoCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = ArticuloEspecifico
     form_class = ArticuloEspecificoForm
     template_name = "shop/especificacion_crear.html"
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_catalogo
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -227,13 +356,23 @@ class ArticuloEspecificoCreateView(LoginRequiredMixin, UserPassesTestMixin, Crea
         messages.error(self.request, "No tienes permiso para añadir especificaciones.")
         return redirect("inicio")
 
-    def get_initial(self):
-        initial = super().get_initial()
+    def get_producto_param(self):
         producto_id = self.request.GET.get("producto")
         if producto_id and producto_id.isdigit():
-            producto = get_object_or_404(Producto, pk=producto_id)
+            return Producto.objects.filter(pk=producto_id).first()
+        return None
+
+    def get_initial(self):
+        initial = super().get_initial()
+        producto = self.get_producto_param()
+        if producto:
             initial["producto"] = producto
         return initial
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["producto_origen"] = self.get_producto_param()
+        return context
 
     def form_valid(self, form):
         messages.success(self.request, "Variante/Especificación añadida correctamente.")
@@ -243,13 +382,61 @@ class ArticuloEspecificoCreateView(LoginRequiredMixin, UserPassesTestMixin, Crea
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.producto.pk})
 
 
+class ArticuloEspecificoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = ArticuloEspecifico
+    form_class = ArticuloEspecificoForm
+    template_name = "shop/especificacion_crear.html"
+
+    def test_func(self):
+        return self.request.user.puede_gestionar_catalogo
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para editar especificaciones.")
+        return redirect("inicio")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["producto_origen"] = self.object.producto
+        return context
+
+    def form_valid(self, form):
+        messages.success(self.request, "Especificación actualizada correctamente.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy("producto_detalle", kwargs={"pk": self.object.producto.pk})
+
+
+class ArticuloEspecificoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = ArticuloEspecifico
+
+    def test_func(self):
+        return self.request.user.puede_gestionar_catalogo
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para eliminar especificaciones.")
+        return redirect("inicio")
+
+    def get(self, request, *args, **kwargs):
+        return redirect("producto_detalle", pk=self.get_object().producto.pk)
+
+    def get_success_url(self):
+        producto_pk = self.object.producto_id
+        messages.success(self.request, "Especificación eliminada correctamente.")
+        return reverse_lazy("producto_detalle", kwargs={"pk": producto_pk})
+
+
 class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
     model = EstadoStock
     form_class = EstadoStockForm
     template_name = "shop/stock_crear.html"
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_catalogo
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -261,6 +448,11 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
         producto_id = self.request.GET.get("producto")
         if producto_id and producto_id.isdigit():
             return Producto.objects.filter(pk=producto_id).first()
+        articulo_id = self.request.GET.get("articulo")
+        if articulo_id and articulo_id.isdigit():
+            articulo = ArticuloEspecifico.objects.select_related("producto").filter(pk=articulo_id).first()
+            if articulo:
+                return articulo.producto
         return None
 
     def get_form(self, form_class=None):
@@ -273,6 +465,12 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
 
     def get_initial(self):
         initial = super().get_initial()
+        articulo_id = self.request.GET.get("articulo")
+        if articulo_id and articulo_id.isdigit():
+            articulo = ArticuloEspecifico.objects.filter(pk=articulo_id).first()
+            if articulo:
+                initial["articulo"] = articulo.pk
+                return initial
         producto = self.get_producto_param()
         if producto:
             primer_articulo = producto.especificaciones.order_by("especificacion").first()
@@ -284,6 +482,7 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
         context = super().get_context_data(**kwargs)
         producto = self.get_producto_param()
         context["producto_origen"] = producto
+        context["sin_ubicaciones"] = not Ubicacion.objects.exists()
         if producto and not producto.especificaciones.exists():
             context["producto_sin_especificacion"] = producto
         return context
@@ -296,6 +495,63 @@ class EstadoStockCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
         return reverse_lazy("producto_detalle", kwargs={"pk": self.object.articulo.producto.pk})
 
 
+class EstadoStockUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = EstadoStock
+    form_class = EstadoStockForm
+    template_name = "shop/stock_crear.html"
+
+    def test_func(self):
+        return self.request.user.puede_gestionar_catalogo
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para editar stock.")
+        return redirect("inicio")
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["articulo"].queryset = ArticuloEspecifico.objects.select_related("producto").order_by(
+            "producto__nombre", "especificacion"
+        )
+        form.fields["articulo"].empty_label = "Escribe para buscar un producto o especificación..."
+        return form
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["producto_origen"] = self.object.articulo.producto
+        context["sin_ubicaciones"] = not Ubicacion.objects.exists()
+        return context
+
+    def form_valid(self, form):
+        messages.success(self.request, "Lote de stock actualizado correctamente.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy("producto_detalle", kwargs={"pk": self.object.articulo.producto.pk})
+
+
+class EstadoStockDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = EstadoStock
+
+    def test_func(self):
+        return self.request.user.puede_gestionar_catalogo
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return super().handle_no_permission()
+        messages.error(self.request, "No tienes permiso para eliminar stock.")
+        return redirect("inicio")
+
+    def get(self, request, *args, **kwargs):
+        return redirect("producto_detalle", pk=self.get_object().articulo.producto.pk)
+
+    def get_success_url(self):
+        producto_pk = self.object.articulo.producto_id
+        messages.success(self.request, "Lote de stock eliminado correctamente.")
+        return reverse_lazy("producto_detalle", kwargs={"pk": producto_pk})
+
+
 class PedidoListView(LoginRequiredMixin, ListView):
     model = Pedido
     template_name = "shop/mis_pedidos.html"
@@ -305,11 +561,11 @@ class PedidoListView(LoginRequiredMixin, ListView):
         Pedido.cancelar_caducados()
         queryset = (
             Pedido.objects.select_related("usuario")
-            .prefetch_related("items__opcion_comprada__articulo__producto")
+            .prefetch_related("items__opcion_comprada__articulo__producto", "items__opcion_comprada__ubicacion")
             .order_by("-fecha")
         )
 
-        if not self.request.user.is_staff:
+        if not self.request.user.puede_gestionar_pedidos:
             return queryset.filter(usuario=self.request.user)
 
         contacto = self.request.GET.get("contacto", "").strip()
@@ -339,7 +595,7 @@ class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     context_object_name = "pedido"
 
     def test_func(self):
-        return self.request.user == self.get_object().usuario or self.request.user.is_staff
+        return self.request.user == self.get_object().usuario or self.request.user.puede_gestionar_pedidos
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -351,7 +607,7 @@ class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         Pedido.cancelar_caducados()
         self.object.refresh_from_db()
         context = super().get_context_data(**kwargs)
-        if self.request.user.is_staff:
+        if self.request.user.puede_gestionar_pedidos:
             context["form_estado"] = PedidoForm(instance=self.object)
         return context
 
@@ -361,7 +617,7 @@ class PedidoUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     form_class = PedidoForm
 
     def test_func(self):
-        return self.request.user.is_staff
+        return self.request.user.puede_gestionar_pedidos
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -392,7 +648,7 @@ class PedidoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Pedido
 
     def test_func(self):
-        return self.request.user == self.get_object().usuario or self.request.user.is_staff
+        return self.request.user == self.get_object().usuario or self.request.user.puede_gestionar_pedidos
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
@@ -407,7 +663,7 @@ class PedidoDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
         self.object = self.get_object()
         if self.object.estado == "CANCELADO":
             messages.warning(self.request, "Este pedido ya estaba cancelado.")
-        elif self.object.estado == "CONFIRMADO" and not self.request.user.is_staff:
+        elif self.object.estado == "CONFIRMADO" and not self.request.user.puede_gestionar_pedidos:
             messages.error(self.request, "No puedes cancelar un pedido que ya fue confirmado.")
             return redirect("pedido_detalle", pk=self.object.pk)
         else:
@@ -432,7 +688,7 @@ def carrito_ver(request):
     modificado = False
 
     for opcion_id, cantidad in list(carrito.items()):
-        opcion = EstadoStock.objects.select_related("articulo__producto").filter(pk=opcion_id).first()
+        opcion = EstadoStock.objects.select_related("articulo__producto", "ubicacion").filter(pk=opcion_id).first()
         if not opcion:
             del carrito[opcion_id]
             modificado = True

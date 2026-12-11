@@ -5,7 +5,7 @@
 {% block contenido %}
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
+        <div class="col-12 col-md-10 col-lg-8">
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5">
                     <h2 class="text-center mb-4 fw-bold">Editar Producto</h2>
@@ -36,6 +36,36 @@
                             <button type="submit" class="btn btn-primary px-4 fw-bold">Guardar Cambios</button>
                         </div>
                     </form>
+
+                    {% if object.imagenes.exists %}
+                    <hr class="my-4">
+                    <h5 class="fw-bold mb-3">Imágenes actuales</h5>
+                    <div class="row row-cols-2 row-cols-sm-3 g-3">
+                        {% for img in object.imagenes.all %}
+                        <div class="col">
+                            <div class="border rounded p-2 h-100 d-flex flex-column bg-white">
+                                <img src="{{ img.imagen.url }}" class="w-100 rounded mb-2" style="height: 120px; object-fit: contain; background: #f8fafc;" alt="Imagen {{ forloop.counter }}">
+                                <div class="mt-auto d-grid gap-1">
+                                    {% if img.es_portada %}
+                                    <span class="badge bg-success py-2">
+                                        <i class="fas fa-star me-1"></i>Portada actual
+                                    </span>
+                                    {% else %}
+                                    <form method="POST" action="{% url 'imagen_portada' img.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Elegir portada</button>
+                                    </form>
+                                    {% endif %}
+                                    <form method="POST" action="{% url 'imagen_eliminar' img.pk %}" class="form-confirmar" data-titulo="¿Eliminar imagen?" data-texto="Esta imagen se borrará permanentemente del producto." data-boton="Sí, eliminar">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Eliminar</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>

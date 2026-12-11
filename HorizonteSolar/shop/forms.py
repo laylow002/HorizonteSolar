@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from .models import *
 
+
 class UsuarioRegistroForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = Usuario
@@ -14,6 +15,7 @@ class UsuarioRegistroForm(UserCreationForm):
     def clean_telefono(self):
         telefono = self.cleaned_data.get('telefono')
         return telefono.strip() if telefono and telefono.strip() else None
+
 
 class UsuarioForm(UserChangeForm):
     password = None
@@ -30,6 +32,7 @@ class UsuarioForm(UserChangeForm):
         telefono = self.cleaned_data.get('telefono')
         return telefono.strip() if telefono and telefono.strip() else None
 
+
 class ProductoForm(forms.ModelForm):
     class Meta:
         model = Producto
@@ -38,18 +41,32 @@ class ProductoForm(forms.ModelForm):
             'descripcion': forms.Textarea(attrs={'rows': 4}),
         }
 
+
 class ArticuloEspecificoForm(forms.ModelForm):
     class Meta:
         model = ArticuloEspecifico
         fields = '__all__'
 
+
+class UbicacionForm(forms.ModelForm):
+    class Meta:
+        model = Ubicacion
+        fields = ('nombre', 'tipo')
+
+
 class EstadoStockForm(forms.ModelForm):
     class Meta:
         model = EstadoStock
-        fields = '__all__'
+        fields = ('articulo', 'ubicacion', 'precio', 'stock', 'descripcion_pago')
         widgets = {
             'descripcion_pago': forms.Textarea(attrs={'rows': 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ubicacion'].required = True
+        self.fields['ubicacion'].empty_label = "Selecciona una ubicación..."
+
 
 class PedidoForm(forms.ModelForm):
     class Meta:
