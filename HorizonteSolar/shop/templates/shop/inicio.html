@@ -41,7 +41,7 @@
             <div class="card h-100 shadow-sm producto-card border-0">
                 {% with portada=producto.imagenes.all|first %}
                 {% if portada %}
-                <img src="{{ portada.imagen.url }}" class="card-img-top object-fit-cover producto-card-img" alt="{{ producto.nombre }}">
+                <img src="{{ portada.imagen.url }}" class="card-img-top producto-card-img" alt="{{ producto.nombre }}">
                 {% else %}
                 <div class="bg-secondary text-white d-flex align-items-center justify-content-center producto-card-img">
                     <i class="fas fa-solar-panel fa-2x"></i>
