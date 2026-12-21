@@ -1,10 +1,11 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
+from .forms import LoginForm
 
 urlpatterns = [
     path('', views.InicioView.as_view(), name='inicio'),
-    path('login/', auth_views.LoginView.as_view(template_name='shop/login.html'), name='login'),
+    path('login/', auth_views.LoginView.as_view(template_name='shop/login.html', authentication_form=LoginForm), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='inicio'), name='logout'),
     path('usuario/nuevo/', views.UsuarioCreateView.as_view(), name='usuario_crear'),
     path('usuario/password/', views.UsuarioPasswordChangeView.as_view(), name='password_cambiar'),

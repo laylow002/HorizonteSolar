@@ -11,11 +11,17 @@ class CorreoTelefonoBackend(ModelBackend):
         identificador = username.strip()
         if not identificador:
             return None
-        try:
-            usuario = Usuario.objects.get(Q(email__iexact=identificador) | Q(telefono=identificador))
-        except (Usuario.DoesNotExist, Usuario.MultipleObjectsReturned):
+        candidatos = list(
+            Usuario.objects.filter(Q(email__iexact=identificador) | Q(telefono=identificador))[:5]
+        )
+        if not candidatos:
+            # Mismo coste que comprobar una contraseña, para no delatar qué cuentas existen.
+            Usuario().set_password(password)
             return None
 
-        if usuario.check_password(password) and self.user_can_authenticate(usuario):
-            return usuario
+        # Si hubiera correos repetidos en mayúsculas/minúsculas de antes del arreglo,
+        # cada dueño sigue pudiendo entrar con su propia contraseña.
+        for usuario in candidatos:
+            if usuario.check_password(password) and self.user_can_authenticate(usuario):
+                return usuario
         return None

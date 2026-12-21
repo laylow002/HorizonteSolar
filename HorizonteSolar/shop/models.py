@@ -40,6 +40,8 @@ class Usuario(AbstractUser):
     def save(self, *args, **kwargs):
         if not self.username:
             self.username = f"User_{uuid.uuid4().hex[:8].upper()}"
+        if self.email:
+            self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
 
     def __str__(self):
