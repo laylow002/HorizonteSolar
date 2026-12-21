@@ -103,6 +103,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', 'Horizonte Solar <onboarding@resend.dev>')
 PEDIDOS_EMAIL_DESTINO = os.environ.get('PEDIDOS_EMAIL_DESTINO', 'labdielmv@gmail.com')
+PEDIDOS_WHATSAPP = os.environ.get('PEDIDOS_WHATSAPP', '')
 
 AUTH_USER_MODEL = 'shop.Usuario'
 

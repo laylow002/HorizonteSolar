@@ -24,7 +24,7 @@
                                     <h6 class="mb-1 fw-bold">{{ item.opcion_comprada.articulo.producto.nombre }}</h6>
                                     <small class="text-muted d-block">{{ item.opcion_comprada.articulo.especificacion }}</small>
                                     <span class="badge {% if item.opcion_comprada.estado == 'ALMACEN' %}bg-success{% elif item.opcion_comprada.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mt-1">
-                                        {{ item.opcion_comprada.get_estado_display }}
+                                        {{ item.opcion_comprada.nombre_ubicacion }}
                                     </span>
                                 {% else %}
                                     <h6 class="mb-1 text-danger">Producto eliminado del catálogo</h6>
@@ -49,8 +49,8 @@
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-body">
                     <h5 class="card-title mb-4">Información del Pedido</h5>
-                    {% if user.is_staff %}
-                    <p class="mb-2"><i class="fas fa-user text-muted me-2"></i><strong>Cliente:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.username }}</span></p>
+                    {% if user.puede_gestionar_pedidos %}
+                    <p class="mb-2"><i class="fas fa-user text-muted me-2"></i><strong>Usuario:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.username }}</span></p>
                     {% if pedido.usuario.telefono %}
                     <p class="mb-2"><i class="fas fa-phone text-muted me-2"></i><strong>Teléfono:</strong><br><span class="ms-4 text-muted">{{ pedido.usuario.telefono }}</span></p>
                     {% endif %}
@@ -74,7 +74,7 @@
                 </div>
             </div>
 
-            {% if user.is_staff and pedido.estado != 'CANCELADO' %}
+            {% if user.puede_gestionar_pedidos and pedido.estado != 'CANCELADO' %}
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-body">
                     <h6 class="fw-bold mb-3">Gestionar Pedido</h6>
@@ -92,7 +92,15 @@
             </div>
             {% endif %}
 
-            {% if pedido.estado == 'PENDIENTE' or user.is_staff and pedido.estado != 'CANCELADO' %}
+            {% if whatsapp_url %}
+            <div class="d-grid mb-3">
+                <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success fw-bold shadow-sm">
+                    <i class="fab fa-whatsapp me-2"></i>Enviar Pedido por WhatsApp
+                </a>
+            </div>
+            {% endif %}
+
+            {% if pedido.estado == 'PENDIENTE' or user.puede_gestionar_pedidos and pedido.estado != 'CANCELADO' %}
             <form method="POST" action="{% url 'pedido_cancelar' pedido.pk %}" class="form-confirmar d-grid" data-titulo="¿Cancelar Pedido #{{ pedido.id }}?" data-texto="El stock reservado se liberará y esta acción no se puede deshacer." data-boton="Sí, cancelar pedido">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-outline-danger shadow-sm">

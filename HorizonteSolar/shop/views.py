@@ -1,4 +1,6 @@
 import logging
+from urllib.parse import quote
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -6,7 +8,8 @@ from django.contrib.auth.views import PasswordChangeView
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 from .emails import enviar_correo_pedido
@@ -21,6 +24,84 @@ def _bloquear_compra_admin(request):
         messages.warning(request, "Las cuentas de gestión no pueden usar el carrito ni realizar compras.")
         return redirect("inicio")
     return None
+
+
+def _numero_whatsapp_pedidos():
+    return "".join(c for c in getattr(settings, "PEDIDOS_WHATSAPP", "") if c.isdigit())
+
+
+def _limpiar_wa(texto):
+    texto = str(texto or "").strip()
+    for ch in ("*", "_", "~", "`"):
+        texto = texto.replace(ch, "")
+    return " ".join(texto.split())
+
+
+def _url_whatsapp_pedido(pedido, request=None):
+    numero = _numero_whatsapp_pedidos()
+    if not numero:
+        return None
+
+    usuario = pedido.usuario
+    estado_pedido = _limpiar_wa(pedido.get_estado_display())
+    fecha_local = timezone.localtime(pedido.fecha).strftime("%d/%m/%Y %H:%M")
+    caduca_local = timezone.localtime(pedido.fecha_caducidad).strftime("%d/%m/%Y %H:%M")
+
+    usuario_nombre = _limpiar_wa(usuario.username)
+    telefono = _limpiar_wa(usuario.telefono) or "No indicado"
+    correo = _limpiar_wa(usuario.email) or "No indicado"
+    notas = _limpiar_wa(pedido.notas)
+
+    lineas = [
+        f"*HORIZONTE SOLAR — Pedido #{pedido.id}*",
+        f"Estado: {estado_pedido}",
+        f"Fecha: {fecha_local}",
+        f"Reserva válida hasta: {caduca_local}",
+        "",
+        "*DATOS DEL CLIENTE*",
+        f"Usuario: {usuario_nombre}",
+        f"Teléfono: {telefono}",
+        f"Correo: {correo}",
+    ]
+    if notas:
+        lineas.append(f"Notas: {notas}")
+
+    lineas.extend([
+        "",
+        "*CONTENIDO DE LA COMPRA*",
+    ])
+
+    for item in pedido.items.select_related(
+        "opcion_comprada__articulo__producto",
+        "opcion_comprada__ubicacion",
+    ).all():
+        if item.opcion_comprada:
+            producto = _limpiar_wa(item.opcion_comprada.articulo.producto.nombre)
+            especificacion = _limpiar_wa(item.opcion_comprada.articulo.especificacion)
+            ubicacion = _limpiar_wa(item.opcion_comprada.nombre_ubicacion)
+            lineas.extend([
+                f"• *{item.cantidad}x {producto}*",
+                f"  _{especificacion} · {ubicacion}_",
+                f"  ${item.precio:.2f} c/u → *${item.subtotal():.2f}*",
+                "",
+            ])
+        else:
+            lineas.extend([
+                f"• *{item.cantidad}x Producto eliminado*",
+                f"  ${item.precio:.2f} c/u → *${item.subtotal():.2f}*",
+                "",
+            ])
+
+    lineas.append(f"*TOTAL: ${pedido.calcular_total():.2f}*")
+
+    if request is not None:
+        detalle_url = request.build_absolute_uri(
+            reverse("pedido_detalle", kwargs={"pk": pedido.pk})
+        )
+        lineas.extend(["", "Ver pedido:", detalle_url])
+
+    texto = "\n".join(lineas)
+    return f"https://wa.me/{numero}?text={quote(texto, safe='')}"
 
 
 class InicioView(ListView):
@@ -594,6 +675,12 @@ class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     template_name = "shop/pedido_detalle.html"
     context_object_name = "pedido"
 
+    def get_queryset(self):
+        return Pedido.objects.select_related("usuario").prefetch_related(
+            "items__opcion_comprada__articulo__producto",
+            "items__opcion_comprada__ubicacion",
+        )
+
     def test_func(self):
         return self.request.user == self.get_object().usuario or self.request.user.puede_gestionar_pedidos
 
@@ -609,6 +696,8 @@ class PedidoDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context = super().get_context_data(**kwargs)
         if self.request.user.puede_gestionar_pedidos:
             context["form_estado"] = PedidoForm(instance=self.object)
+        if self.request.user == self.object.usuario and self.object.estado != "CANCELADO":
+            context["whatsapp_url"] = _url_whatsapp_pedido(self.object, self.request)
         return context
 
 
@@ -713,7 +802,12 @@ def carrito_ver(request):
     return render(
         request,
         "shop/carrito.html",
-        {"items": items, "total": total, "hay_problemas_stock": hay_problemas_stock},
+        {
+            "items": items,
+            "total": total,
+            "hay_problemas_stock": hay_problemas_stock,
+            "whatsapp_activo": bool(_numero_whatsapp_pedidos()),
+        },
     )
 
 
@@ -869,10 +963,19 @@ def pedido_confirmar(request):
     request.session["carrito"] = {}
     request.session.modified = True
 
+    detalle_url = request.build_absolute_uri(
+        reverse("pedido_detalle", kwargs={"pk": pedido.pk})
+    )
+
     try:
-        enviar_correo_pedido(pedido)
+        enviar_correo_pedido(pedido, detalle_url=detalle_url)
     except Exception:
         logger.exception("Error enviando el correo del pedido #%s", pedido.id)
 
     messages.success(request, f"Pedido #{pedido.id} registrado. Tienes 72 horas para su confirmación.")
+
+    url_whatsapp = _url_whatsapp_pedido(pedido, request)
+    if url_whatsapp:
+        return redirect(url_whatsapp)
+
     return redirect("pedido_detalle", pk=pedido.pk)

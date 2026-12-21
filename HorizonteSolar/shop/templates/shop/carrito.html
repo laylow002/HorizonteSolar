@@ -24,7 +24,7 @@
                                     </a>
                                     <small class="text-muted d-block">{{ item.opcion.articulo.especificacion }}</small>
                                     <span class="badge {% if item.opcion.estado == 'ALMACEN' %}bg-success{% elif item.opcion.estado == 'TRANSITO' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mt-1">
-                                        {{ item.opcion.get_estado_display }}
+                                        {{ item.opcion.nombre_ubicacion }}
                                     </span>
                                     <div class="small text-muted mt-1">${{ item.opcion.precio }} c/u · Stock: {{ item.opcion.stock }}</div>
                                     {% if item.sin_stock %}
@@ -77,7 +77,7 @@
                         <span class="fs-4 fw-bold text-primary">${{ total }}</span>
                     </div>
                     <p class="small text-muted mb-3">
-                        <i class="far fa-clock me-1"></i>Al confirmar, el stock quedará reservado durante 72 horas.
+                        <i class="far fa-clock me-1"></i>Al confirmar, el stock quedará reservado durante 72 horas{% if whatsapp_activo %} y se abrirá WhatsApp con tu pedido listo para enviar{% endif %}.
                     </p>
 
                     {% if hay_problemas_stock %}
@@ -94,7 +94,11 @@
                             <textarea name="notas" id="id_notas" rows="3" class="form-control"></textarea>
                         </div>
                         <button type="submit" class="btn btn-success w-100 fw-bold" {% if hay_problemas_stock %}disabled{% endif %}>
+                            {% if whatsapp_activo %}
+                            <i class="fab fa-whatsapp me-2"></i>Confirmar y Enviar por WhatsApp
+                            {% else %}
                             <i class="fas fa-check-circle me-2"></i>Confirmar Pedido
+                            {% endif %}
                         </button>
                     </form>
                     {% else %}
