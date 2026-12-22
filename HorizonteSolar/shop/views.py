@@ -121,9 +121,32 @@ class InicioView(ListView):
             queryset = queryset.filter(categoria_id=categoria_id)
         return queryset
 
+    PAGINAS_POR_BLOQUE = 10
+
+    def paginate_queryset(self, queryset, page_size):
+        # Una página fuera de rango o no numérica lleva a la última/primera en vez de dar 404.
+        paginator = self.get_paginator(queryset, page_size, allow_empty_first_page=self.get_allow_empty())
+        page = paginator.get_page(self.request.GET.get("page"))
+        return paginator, page, page.object_list, page.has_other_pages()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["categorias"] = Categoria.objects.all()
+
+        # Filtros actuales (búsqueda, categoría) para mantenerlos al cambiar de página.
+        filtros = self.request.GET.copy()
+        filtros.pop("page", None)
+        context["filtros_query"] = filtros.urlencode()
+
+        page_obj = context.get("page_obj")
+        if page_obj is not None:
+            # Bloques de 10 páginas: 1-10, 11-20, 21-30...
+            total = page_obj.paginator.num_pages
+            inicio_bloque = ((page_obj.number - 1) // self.PAGINAS_POR_BLOQUE) * self.PAGINAS_POR_BLOQUE + 1
+            fin_bloque = min(inicio_bloque + self.PAGINAS_POR_BLOQUE - 1, total)
+            context["paginas_bloque"] = range(inicio_bloque, fin_bloque + 1)
+            context["bloque_anterior"] = inicio_bloque - 1 if inicio_bloque > 1 else None
+            context["bloque_siguiente"] = fin_bloque + 1 if fin_bloque < total else None
         return context
 
 

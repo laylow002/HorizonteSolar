@@ -74,18 +74,35 @@
     </div>
 
     {% if is_paginated %}
-    <nav class="mt-4 mt-md-5">
-        <ul class="pagination justify-content-center">
-            {% if page_obj.has_previous %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}">Anterior</a></li>
+    <nav class="mt-4 mt-md-5" aria-label="Páginas del catálogo">
+        <ul class="pagination justify-content-center flex-wrap gap-1">
+            {% if bloque_anterior %}
+            <li class="page-item"><a class="page-link" href="?page={{ bloque_anterior }}{% if filtros_query %}&{{ filtros_query }}{% endif %}" aria-label="10 páginas anteriores">&lsaquo; Anterior</a></li>
             {% endif %}
 
-            <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+            {% for num in paginas_bloque %}
+            {% if num == page_obj.number %}
+            <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+            {% else %}
+            <li class="page-item"><a class="page-link" href="?page={{ num }}{% if filtros_query %}&{{ filtros_query }}{% endif %}">{{ num }}</a></li>
+            {% endif %}
+            {% endfor %}
 
-            {% if page_obj.has_next %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}">Siguiente</a></li>
+            {% if bloque_siguiente %}
+            <li class="page-item"><a class="page-link" href="?page={{ bloque_siguiente }}{% if filtros_query %}&{{ filtros_query }}{% endif %}" aria-label="10 páginas siguientes">Siguiente &rsaquo;</a></li>
             {% endif %}
         </ul>
+
+        {% if page_obj.paginator.num_pages > 10 %}
+        <form method="GET" action="{% url 'inicio' %}" class="d-flex justify-content-center align-items-center gap-2 small text-muted">
+            {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+            {% if request.GET.categoria %}<input type="hidden" name="categoria" value="{{ request.GET.categoria }}">{% endif %}
+            <label for="ir-a-pagina" class="mb-0">Ir a la página</label>
+            <input id="ir-a-pagina" type="number" name="page" min="1" max="{{ page_obj.paginator.num_pages }}" class="form-control form-control-sm" style="width: 4.5rem;" required>
+            <span>/ {{ page_obj.paginator.num_pages }}</span>
+            <button type="submit" class="btn btn-sm btn-primary">Ir</button>
+        </form>
+        {% endif %}
     </nav>
     {% endif %}
 </div>
